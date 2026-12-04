@@ -43,7 +43,10 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     
     // LIBRARY BARU DARI GOOGLE:
-    implementation("com.google.genai:google-genai:0.5.0") 
+    implementation("com.google.genai:google-genai:0.5.0")
+    
+    // TAMBAHKAN INI: Diperlukan untuk konversi gambar/JSON ke API
+    implementation("com.google.code.gson:gson:2.10.1")
     
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     
