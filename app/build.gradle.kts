@@ -17,10 +17,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Konfigurasi untuk menandatangani APK Release
+    // Konfigurasi Tanda Tangan Digital (Signing)
     signingConfigs {
         getByName("debug") {
-            // Menggunakan debug keystore bawaan Android agar GitHub Actions bisa build tanpa file .jks manual
+            // Menggunakan debug.keystore agar GitHub Actions bisa build otomatis
             storeFile = file("${System.getProperty("user.home")}/.android/debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
@@ -30,7 +30,7 @@ android {
 
     buildTypes {
         release {
-            // Mengaktifkan optimasi ukuran APK
+            // 1. Optimasi Ukuran APK
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -38,13 +38,8 @@ android {
                 "proguard-rules.pro"
             )
             
-            // Tanda tangan APK menggunakan debug keystore (aman untuk aplikasi pribadi)
+            // 2. Tanda Tangan Otomatis
             signingConfig = signingConfigs.getByName("debug")
-            
-            // Hanya sertakan bahasa Indonesia & Inggris (menghemat ukuran APK)
-            androidResources {
-                localeFilters += listOf("in", "en")
-            }
         }
     }
 
