@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.*
@@ -20,26 +22,42 @@ import java.io.InputStream
 
 class MainActivity : AppCompatActivity() {
 
+    // Deklarasi Komponen UI
     private lateinit var etApiKey: EditText
     private lateinit var spinnerPair: Spinner
     private lateinit var ivChartPreview: ImageView
     private lateinit var btnPickImage: Button
     private lateinit var btnAnalyze: Button
     private lateinit var progressBar: ProgressBar
-    private lateinit var tvSignalAction: TextView // Kotak Sinyal Baru
-    private lateinit var tvResult: TextView
+    
+    // Komponen Hasil Analisa (Tabel)
+    private lateinit var layoutHasilAnalisa: LinearLayout
+    private lateinit var tvSignalAction: TextView
+    private lateinit var tvTren: TextView
+    private lateinit var tvEntry: TextView
+    private lateinit var tvTp: TextView
+    private lateinit var tvSl: TextView
+    private lateinit var tvAlasan: TextView
 
     private var selectedBitmap: Bitmap? = null
 
+    // Launcher untuk memilih gambar dengan fitur Kompresi (Agar Ringan)
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri?.let {
             try {
-                val inputStream: InputStream? = contentResolver.openInputStream(it)
-                selectedBitmap = BitmapFactory.decodeStream(inputStream)
+                val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, it))
+                } else {
+                    val inputStream = contentResolver.openInputStream(it)
+                    BitmapFactory.decodeStream(inputStream)
+                }
+                
+                // Kompres gambar maksimal 1024px untuk menghemat RAM & kuota
+                selectedBitmap = resizeBitmap(bitmap, 1024)
                 ivChartPreview.setImageBitmap(selectedBitmap)
-                inputStream?.close()
+                
             } catch (e: Exception) {
                 Toast.makeText(this, "Gagal memuat gambar", Toast.LENGTH_SHORT).show()
             }
@@ -50,15 +68,21 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // Inisialisasi semua View
+        // Inisialisasi View
         etApiKey = findViewById(R.id.etApiKey)
         spinnerPair = findViewById(R.id.spinnerPair)
         ivChartPreview = findViewById(R.id.ivChartPreview)
         btnPickImage = findViewById(R.id.btnPickImage)
         btnAnalyze = findViewById(R.id.btnAnalyze)
         progressBar = findViewById(R.id.progressBar)
-        tvSignalAction = findViewById(R.id.tvSignalAction) // Inisialisasi kotak sinyal
-        tvResult = findViewById(R.id.tvResult)
+        
+        layoutHasilAnalisa = findViewById(R.id.layoutHasilAnalisa)
+        tvSignalAction = findViewById(R.id.tvSignalAction)
+        tvTren = findViewById(R.id.tvTren)
+        tvEntry = findViewById(R.id.tvEntry)
+        tvTp = findViewById(R.id.tvTp)
+        tvSl = findViewById(R.id.tvSl)
+        tvAlasan = findViewById(R.id.tvAlasan)
 
         // Muat API Key yang tersimpan
         val prefs = getSharedPreferences("TradingPrefs", Context.MODE_PRIVATE)
@@ -97,34 +121,35 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun analyzeMarket(apiKey: String, pair: String, chartBitmap: Bitmap?) {
-        // Tampilkan Loading & Sembunyikan Hasil Lama
+        // Tampilkan Loading & Sembunyikan Tabel Lama
         progressBar.visibility = View.VISIBLE
-        tvSignalAction.visibility = View.GONE 
+        layoutHasilAnalisa.visibility = View.GONE
         btnAnalyze.isEnabled = false
-        tvResult.text = "Sedang menganalisa struktur pasar & indikator..."
 
         lifecycleScope.launch {
             try {
-                // PERBAIKAN: Gunakan model yang valid (gemini-1.5-flash)
+                // Inisialisasi Model AI
                 val generativeModel = GenerativeModel(
                     modelName = "gemini-1.5-flash",
                     apiKey = apiKey
                 )
 
+                // Prompt Ketat agar AI memberikan format yang bisa dibaca Regex
                 val promptText = """
                     Bertindaklah sebagai Profesional Trading Analyst khusus scalping & intraday.
                     Analisa pasangan mata uang: $pair.
-                    ${if (chartBitmap != null) "Gunakan gambar screenshot chart MT5 terlampir sebagai acuan utama harga dan indikator (EMA, RSI, Stochastic, Support/Resistance)." else "Berikan analisa struktur pasar terkini."}
+                    ${if (chartBitmap != null) "Gunakan gambar screenshot chart MT5 terlampir." else ""}
                     
-                    Berikan output langsung, tegas, dan terstruktur dengan format PERSIS seperti ini:
-                    1. STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
-                    2. SINYAL AKSI: (HANYA TULIS "BUY" ATAU "SELL" ATAU "WAIT" TANPA KATA LAIN)
-                    3. HARGA ENTRY: (Angka spesifik)
-                    4. TAKE PROFIT (TP): (TP1 & TP2)
-                    5. STOP LOSS (SL): (Angka spesifik)
-                    6. ALASAN TEKNIKAL SINGKAT: (Maksimal 3 poin padat)
+                    BERIKAN OUTPUT HANYA DENGAN FORMAT SEPERTI INI (Jangan tambah kata pengantar atau penutup apapun):
+                    BUY/SELL
+                    Tren: [Tulis Uptrend/Downtrend/Sideways]
+                    Entry: [Angka Spesifik]
+                    TP: [Angka Spesifik]
+                    SL: [Angka Spesifik]
+                    Alasan: [Maksimal 2 kalimat singkat padat]
                 """.trimIndent()
 
+                // Panggil API di Background Thread
                 val response = withContext(Dispatchers.IO) {
                     val inputContent = content {
                         if (chartBitmap != null) {
@@ -135,16 +160,13 @@ class MainActivity : AppCompatActivity() {
                     generativeModel.generateContent(inputContent)
                 }
 
-                val hasilAI = response.text ?: "Tidak ada respons dari AI."
+                val hasilAI = response.text ?: "ERROR: Tidak ada respons dari AI."
                 
-                // Tampilkan Teks Hasil Analisa
-                tvResult.text = hasilAI
-                
-                // Tampilkan Kotak Sinyal Warna-warni
-                tampilkanSinyal(hasilAI)
+                // Tampilkan Hasil ke Tabel
+                updateTableUI(hasilAI)
 
             } catch (e: Exception) {
-                tvResult.text = "Gagal menganalisa: ${e.localizedMessage}\n\nPastikan koneksi internet stabil dan API Key valid."
+                Toast.makeText(this, "Gagal Menganalisa: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
             } finally {
                 progressBar.visibility = View.GONE
                 btnAnalyze.isEnabled = true
@@ -152,30 +174,52 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // FUNGSI BARU: Untuk mengatur warna kotak sinyal
-    private fun tampilkanSinyal(hasilAI: String) {
-        val hasilUpper = hasilAI.uppercase()
-
-        if (hasilUpper.contains("SINYAL AKSI: BUY") || hasilUpper.contains("BUY")) {
-            // Kotak Hijau untuk BUY
-            tvSignalAction.setBackgroundResource(R.drawable.bg_signal_buy)
+    // Fungsi untuk Memasukkan Teks AI ke Tabel & Mewarnai Background
+    private fun updateTableUI(hasilAI: String) {
+        // 1. Tentukan Sinyal (BUY / SELL / WAIT)
+        val isBuy = hasilAI.contains("BUY", ignoreCase = true) && !hasilAI.contains("SELL", ignoreCase = true)
+        val isSell = hasilAI.contains("SELL", ignoreCase = true)
+        
+        if (isBuy) {
             tvSignalAction.text = "SINYAL: BUY"
-            tvSignalAction.setTextColor(Color.BLACK)
-            
-        } else if (hasilUpper.contains("SINYAL AKSI: SELL") || hasilUpper.contains("SELL")) {
-            // Kotak Merah untuk SELL
-            tvSignalAction.setBackgroundResource(R.drawable.bg_signal_sell)
+            layoutHasilAnalisa.setBackgroundResource(R.drawable.bg_table_buy) // Latar Hijau
+        } else if (isSell) {
             tvSignalAction.text = "SINYAL: SELL"
-            tvSignalAction.setTextColor(Color.WHITE)
-            
+            layoutHasilAnalisa.setBackgroundResource(R.drawable.bg_table_sell) // Latar Merah
         } else {
-            // Kotak Abu-abu / Merah Tua untuk WAIT / NO TRADE
-            tvSignalAction.setBackgroundResource(R.drawable.bg_signal_sell)
             tvSignalAction.text = "SINYAL: WAIT / NO TRADE"
-            tvSignalAction.setTextColor(Color.WHITE)
+            layoutHasilAnalisa.setBackgroundResource(R.drawable.bg_table_sell) // Default Merah
         }
 
-        // Tampilkan Kotak Sinyal
-        tvSignalAction.visibility = View.VISIBLE
+        // 2. Parsing Teks AI menggunakan Regex
+        // Mencari kata kunci, lalu mengambil teks setelah titik dua (:) hingga akhir baris
+        val tren = Regex("(?i)Tren:\\s*(.*)").find(hasilAI)?.groupValues?.get(1)?.trim() ?: "-"
+        val entry = Regex("(?i)Entry:\\s*(.*)").find(hasilAI)?.groupValues?.get(1)?.trim() ?: "-"
+        val tp = Regex("(?i)TP:\\s*(.*)").find(hasilAI)?.groupValues?.get(1)?.trim() ?: "-"
+        val sl = Regex("(?i)SL:\\s*(.*)").find(hasilAI)?.groupValues?.get(1)?.trim() ?: "-"
+        val alasan = Regex("(?i)Alasan:\\s*(.*)").find(hasilAI)?.groupValues?.get(1)?.trim() ?: "-"
+
+        // 3. Masukkan data ke TextViews di dalam Tabel
+        tvTren.text = tren
+        tvEntry.text = entry
+        tvTp.text = tp
+        tvSl.text = sl
+        tvAlasan.text = alasan
+
+        // 4. Tampilkan Tabel
+        layoutHasilAnalisa.visibility = View.VISIBLE
+    }
+
+    // Fungsi Helper untuk mengecilkan resolusi gambar (Optimasi RAM)
+    private fun resizeBitmap(bitmap: Bitmap, maxSize: Int): Bitmap {
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= maxSize && height <= maxSize) return bitmap
+
+        val ratio = width.toFloat() / height.toFloat()
+        val newWidth = if (ratio > 1) maxSize else (maxSize * ratio).toInt()
+        val newHeight = if (ratio > 1) (maxSize / ratio).toInt() else maxSize
+
+        return Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
     }
 }
