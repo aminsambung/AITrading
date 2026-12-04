@@ -1,87 +1,103 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout 
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#121212">
+    android:background="#121417"
+    android:padding="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- 1. HEADER -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="16dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:id="@+id/btnBack"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:src="@android:drawable/ic_menu_revert"
-                app:tint="#FFFFFF" />
-
-            <TextView
-                android:id="@+id/tvTitle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="16dp"
-                android:text="Penyimpanan internal"
-                android:textColor="#FFFFFF"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:src="@android:drawable/ic_menu_sort_by_size"
-                app:tint="#FFFFFF" />
-
-            <ImageView
-                android:id="@+id/btnMore"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_marginStart="16dp"
-                android:src="@android:drawable/ic_menu_more"
-                app:tint="#FFFFFF" />
-        </LinearLayout>
-
-        <!-- 2. SUB-JUDUL -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_marginBottom="8dp"
-            android:text="Penyimpanan internal"
-            android:textColor="#AAAAAA"
-            android:textSize="16sp" />
+            android:text="AI Trading Analyst"
+            android:textColor="#FFFFFF"
+            android:textSize="22sp"
+            android:textStyle="bold" />
 
-        <!-- 3. DAFTAR FILE/FOLDER -->
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvFiles"
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="Scalping M1/M5 &amp; Intraday MT5 Analyzer"
+            android:textColor="#8E9BAE"
+            android:textSize="13sp" />
+
+        <!-- Input API Key -->
+        <EditText
+            android:id="@+id/etApiKey"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:paddingBottom="80dp"
-            android:clipToPadding="false" />
+            android:layout_height="wrap_content"
+            android:background="#1E2229"
+            android:hint="Tempel Gemini API Key di sini..."
+            android:inputType="textPassword"
+            android:padding="12dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#6C757D"
+            android:textSize="14sp" />
+
+        <!-- Pilihan Pair -->
+        <Spinner
+            android:id="@+id/spinnerPair"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="12dp"
+            android:background="#1E2229"
+            android:paddingHorizontal="12dp" />
+
+        <!-- Preview Screenshot MT5 -->
+        <ImageView
+            android:id="@+id/ivChartPreview"
+            android:layout_width="match_parent"
+            android:layout_height="200dp"
+            android:layout_marginTop="12dp"
+            android:background="#1E2229"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/ic_menu_gallery" />
+
+        <Button
+            android:id="@+id/btnPickImage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#2B313B"
+            android:text="Pilih Screenshot Chart MT5"
+            android:textColor="#FFFFFF" />
+
+        <!-- Tombol Eksekusi Analisa -->
+        <Button
+            android:id="@+id/btnAnalyze"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="#00C853"
+            android:text="ANALISA MARKET SEKARANG"
+            android:textColor="#000000"
+            android:textStyle="bold" />
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginTop="16dp"
+            android:visibility="gone" />
+
+        <!-- Hasil Analisa -->
+        <TextView
+            android:id="@+id/tvResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="#1E2229"
+            android:lineSpacingExtra="4dp"
+            android:padding="16dp"
+            android:text="Hasil sinyal BUY/SELL, Entry, TP, dan SL akan muncul di sini..."
+            android:textColor="#E0E6ED"
+            android:textSize="14sp" />
 
     </LinearLayout>
-
-    <!-- 4. TOMBOL TAMBAH FOLDER (FAB) -->
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fabAdd"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="24dp"
-        android:src="@android:drawable/ic_input_add"
-        app:backgroundTint="#A0C4FF"
-        app:tint="#000000" />
-
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+</ScrollView>
