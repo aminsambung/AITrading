@@ -17,19 +17,42 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Konfigurasi untuk menandatangani APK Release
+    signingConfigs {
+        getByName("debug") {
+            // Menggunakan debug keystore bawaan Android agar GitHub Actions bisa build tanpa file .jks manual
+            storeFile = file("${System.getProperty("user.home")}/.android/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Mengaktifkan optimasi ukuran APK
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            
+            // Tanda tangan APK menggunakan debug keystore (aman untuk aplikasi pribadi)
+            signingConfig = signingConfigs.getByName("debug")
+            
+            // Hanya sertakan bahasa Indonesia & Inggris (menghemat ukuran APK)
+            androidResources {
+                localeFilters += listOf("in", "en")
+            }
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    
     kotlinOptions {
         jvmTarget = "11"
     }
