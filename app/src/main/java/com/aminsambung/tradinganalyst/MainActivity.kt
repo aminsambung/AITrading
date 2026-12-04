@@ -166,7 +166,7 @@ class MainActivity : AppCompatActivity() {
                 updateTableUI(hasilAI)
 
             } catch (e: Exception) {
-                Toast.makeText(this, "Gagal Menganalisa: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@MainActivity, "Gagal Menganalisa: " + e.localizedMessage, Toast.LENGTH_LONG).show()
             } finally {
                 progressBar.visibility = View.GONE
                 btnAnalyze.isEnabled = true
