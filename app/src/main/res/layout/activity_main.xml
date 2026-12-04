@@ -50,6 +50,16 @@
             android:paddingLeft="12dp"
             android:paddingRight="12dp" />
 
+        <!-- Pilihan Model AI (TAMBAHAN BARU) -->
+        <Spinner
+            android:id="@+id/spinnerModel"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:background="#1E2229"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp" />
+
         <!-- Preview Screenshot MT5 -->
         <ImageView
             android:id="@+id/ivChartPreview"
@@ -100,7 +110,7 @@
             android:background="#1E2229"
             android:orientation="vertical"
             android:padding="12dp"
-            android:visibility="gone"> <!-- Disembunyikan sebelum ada hasil -->
+            android:visibility="gone">
 
             <!-- Header Sinyal (Teks BUY/SELL Besar) -->
             <TextView
@@ -118,14 +128,14 @@
             <TableLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:stretchColumns="1"> <!-- Kolom ke-2 memanjang mengisi ruang -->
+                android:stretchColumns="1">
 
                 <!-- Baris 1: Tren -->
                 <TableRow android:paddingVertical="10dp">
                     <TextView android:text="TREN" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
                     <TextView android:id="@+id/tvTren" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp"/>
                 </TableRow>
-                <View android:layout_height="1dp" android:background="#55FFFFFF" /> <!-- Garis Pemisah -->
+                <View android:layout_height="1dp" android:background="#55FFFFFF" />
 
                 <!-- Baris 2: Entry -->
                 <TableRow android:paddingVertical="10dp">
