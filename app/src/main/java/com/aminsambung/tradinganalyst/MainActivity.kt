@@ -86,7 +86,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val generativeModel = GenerativeModel(
-                    modelName = "gemini-2.5-flash",
+                    modelName = "gemini-3.5-flash-lite",
                     apiKey = apiKey
                 )
 
