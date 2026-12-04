@@ -3,7 +3,6 @@ package com.aminsambung.tradinganalyst
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
@@ -30,7 +29,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnAnalyze: Button
     private lateinit var progressBar: ProgressBar
     
-    // Komponen Hasil Analisa (Tabel)
+    // Komponen Tabel Hasil
     private lateinit var layoutHasilAnalisa: LinearLayout
     private lateinit var tvSignalAction: TextView
     private lateinit var tvTren: TextView
@@ -41,7 +40,7 @@ class MainActivity : AppCompatActivity() {
 
     private var selectedBitmap: Bitmap? = null
 
-    // Launcher untuk memilih gambar dengan fitur Kompresi (Agar Ringan)
+    // Launcher untuk memilih gambar dengan fitur Kompresi
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -166,7 +165,19 @@ class MainActivity : AppCompatActivity() {
                 updateTableUI(hasilAI)
 
             } catch (e: Exception) {
-                Toast.makeText(this@MainActivity, "Gagal Menganalisa: " + e.localizedMessage, Toast.LENGTH_LONG).show()
+                // --- TANGKAP ERROR ASLI DAN TAMPILKAN DI TABEL ---
+                layoutHasilAnalisa.visibility = View.VISIBLE
+                tvSignalAction.text = "SINYAL: ERROR"
+                layoutHasilAnalisa.setBackgroundResource(R.drawable.bg_table_sell) // Warna merah
+                
+                tvTren.text = "-"
+                tvEntry.text = "-"
+                tvTp.text = "-"
+                tvSl.text = "-"
+                // Tampilkan pesan error asli dari sistem/Google
+                tvAlasan.text = "PESAN ERROR: ${e.localizedMessage ?: e.toString()}"
+                
+                Toast.makeText(this@MainActivity, "Terjadi kesalahan, cek kotak ALASAN.", Toast.LENGTH_SHORT).show()
             } finally {
                 progressBar.visibility = View.GONE
                 btnAnalyze.isEnabled = true
@@ -192,7 +203,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         // 2. Parsing Teks AI menggunakan Regex
-        // Mencari kata kunci, lalu mengambil teks setelah titik dua (:) hingga akhir baris
         val tren = Regex("(?i)Tren:\\s*(.*)").find(hasilAI)?.groupValues?.get(1)?.trim() ?: "-"
         val entry = Regex("(?i)Entry:\\s*(.*)").find(hasilAI)?.groupValues?.get(1)?.trim() ?: "-"
         val tp = Regex("(?i)TP:\\s*(.*)").find(hasilAI)?.groupValues?.get(1)?.trim() ?: "-"
