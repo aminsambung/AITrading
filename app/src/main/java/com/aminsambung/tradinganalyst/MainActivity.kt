@@ -13,18 +13,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.genai.Client
-import com.google.genai.types.Part
 import com.google.genai.types.Content
+import com.google.genai.types.Part
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStream
+import java.io.ByteArrayOutputStream
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var etApiKey: EditText
     private lateinit var spinnerPair: Spinner
-    private lateinit var spinnerModel: Spinner // Spinner Baru untuk AI Model
+    private lateinit var spinnerModel: Spinner
     private lateinit var ivChartPreview: ImageView
     private lateinit var btnPickImage: Button
     private lateinit var btnAnalyze: Button
@@ -51,6 +51,7 @@ class MainActivity : AppCompatActivity() {
                     val inputStream = contentResolver.openInputStream(it)
                     BitmapFactory.decodeStream(inputStream)
                 }
+                // Kompres gambar maksimal 1024px untuk menghemat RAM & kuota
                 selectedBitmap = resizeBitmap(bitmap, 1024)
                 ivChartPreview.setImageBitmap(selectedBitmap)
             } catch (e: Exception) {
@@ -120,8 +121,8 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                // Menggunakan Library Google GenAI yang BARU
-                val client = Client(apiKey = apiKey)
+                // PERBAIKAN 1: Menggunakan Builder Pattern untuk Java Library
+                val client = Client.builder().apiKey(apiKey).build()
 
                 val promptText = """
                     Bertindaklah sebagai Profesional Trading Analyst khusus scalping & intraday.
@@ -137,24 +138,31 @@ class MainActivity : AppCompatActivity() {
                     Alasan: [Maksimal 2 kalimat]
                 """.trimIndent()
 
-                val contentList = mutableListOf<Part>()
-                contentList.add(Part.fromText(promptText))
-                
-                if (chartBitmap != null) {
-                    val outputStream = java.io.ByteArrayOutputStream()
-                    chartBitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
-                    val imageBytes = outputStream.toByteArray()
-                    contentList.add(Part.fromBytes(imageBytes, "image/jpeg"))
-                }
-
                 val response = withContext(Dispatchers.IO) {
+                    // 1. Siapkan daftar Part (Teks + Gambar)
+                    val partsList = mutableListOf<Part>()
+                    partsList.add(Part.fromText(promptText))
+                    
+                    if (chartBitmap != null) {
+                        val outputStream = ByteArrayOutputStream()
+                        chartBitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
+                        val imageBytes = outputStream.toByteArray()
+                        partsList.add(Part.fromBytes(imageBytes, "image/jpeg"))
+                    }
+
+                    // 2. Buat Content menggunakan fromParts
+                    val content = Content.fromParts(*partsList.toTypedArray())
+
+                    // 3. Panggil generateContent (Positional Arguments)
                     client.models.generateContent(
-                        model = modelName,
-                        contents = listOf(Content(parts = contentList))
+                        modelName, // Parameter 1: Nama Model
+                        content,   // Parameter 2: Content
+                        null       // Parameter 3: Config
                     )
                 }
 
-                val hasilAI = response.text() ?: "ERROR: Tidak ada respons."
+                // PERBAIKAN 2: Ambil teks tanpa tanda kurung ()
+                val hasilAI = response.text ?: "ERROR: Tidak ada respons."
                 updateTableUI(hasilAI)
 
             } catch (e: Exception) {
