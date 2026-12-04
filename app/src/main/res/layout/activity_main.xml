@@ -89,36 +89,74 @@
             android:layout_marginTop="16dp"
             android:visibility="gone" />
 
-        <!-- KOTAK SINYAL AKSI (BUY/SELL) -->
-        <!-- Teks dan warna akan diubah otomatis lewat MainActivity.kt -->
-        <TextView
-            android:id="@+id/tvSignalAction"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="16dp"
-            android:paddingLeft="32dp"
-            android:paddingTop="12dp"
-            android:paddingRight="32dp"
-            android:paddingBottom="12dp"
-            android:text="MENUNGGU SINYAL..."
-            android:textColor="#FFFFFF"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:visibility="gone" /> <!-- Disembunyikan dulu sebelum ada hasil -->
-
-        <!-- Hasil Analisa (Keterangan Lengkap) -->
-        <TextView
-            android:id="@+id/tvResult"
+        <!-- ========================================== -->
+        <!-- KOTAK HASIL ANALISA (Warna berubah dinamis)-->
+        <!-- ========================================== -->
+        <LinearLayout
+            android:id="@+id/layoutHasilAnalisa"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="16dp"
             android:background="#1E2229"
-            android:lineSpacingExtra="4dp"
-            android:padding="16dp"
-            android:text="Hasil sinyal BUY/SELL, Entry, TP, dan SL akan muncul di sini..."
-            android:textColor="#E0E6ED"
-            android:textSize="14sp" />
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:visibility="gone"> <!-- Disembunyikan sebelum ada hasil -->
+
+            <!-- Header Sinyal (Teks BUY/SELL Besar) -->
+            <TextView
+                android:id="@+id/tvSignalAction"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:paddingBottom="12dp"
+                android:text="SINYAL: MENUNGGU..."
+                android:textColor="#FFFFFF"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <!-- TABEL ANALISA -->
+            <TableLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stretchColumns="1"> <!-- Kolom ke-2 memanjang mengisi ruang -->
+
+                <!-- Baris 1: Tren -->
+                <TableRow android:paddingVertical="10dp">
+                    <TextView android:text="TREN" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
+                    <TextView android:id="@+id/tvTren" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp"/>
+                </TableRow>
+                <View android:layout_height="1dp" android:background="#55FFFFFF" /> <!-- Garis Pemisah -->
+
+                <!-- Baris 2: Entry -->
+                <TableRow android:paddingVertical="10dp">
+                    <TextView android:text="ENTRY" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
+                    <TextView android:id="@+id/tvEntry" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp"/>
+                </TableRow>
+                <View android:layout_height="1dp" android:background="#55FFFFFF" />
+
+                <!-- Baris 3: Take Profit -->
+                <TableRow android:paddingVertical="10dp">
+                    <TextView android:text="TAKE PROFIT" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
+                    <TextView android:id="@+id/tvTp" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp"/>
+                </TableRow>
+                <View android:layout_height="1dp" android:background="#55FFFFFF" />
+
+                <!-- Baris 4: Stop Loss -->
+                <TableRow android:paddingVertical="10dp">
+                    <TextView android:text="STOP LOSS" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
+                    <TextView android:id="@+id/tvSl" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp"/>
+                </TableRow>
+                <View android:layout_height="1dp" android:background="#55FFFFFF" />
+
+                <!-- Baris 5: Alasan Teknikal -->
+                <TableRow android:paddingVertical="10dp">
+                    <TextView android:text="ALASAN" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
+                    <TextView android:id="@+id/tvAlasan" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp" android:lineSpacingExtra="2dp"/>
+                </TableRow>
+
+            </TableLayout>
+        </LinearLayout>
+        <!-- ========================================== -->
 
     </LinearLayout>
 </ScrollView>
