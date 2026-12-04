@@ -129,7 +129,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 // Inisialisasi Model AI
                 val generativeModel = GenerativeModel(
-                    modelName = "gemini-1.5-flash",
+                    modelName = "gemini-pro-vision",
                     apiKey = apiKey
                 )
 
