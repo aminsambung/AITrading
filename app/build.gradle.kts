@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.aminsambung.tradinganalyst"
-        minSdk = 26 // Dinaikkan ke 26 sesuai error sebelumnya
+        minSdk = 26 // Dinaikkan ke 26 karena library GenAI membutuhkannya
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
@@ -17,7 +17,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Mematikan ProGuard/R8 untuk versi Debug agar mempermudah pelacakan error (FC)
+            isMinifyEnabled = false 
+        }
         release {
+            // Menyalakan optimasi untuk versi Release agar ukuran APK kecil
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -27,7 +32,7 @@ android {
         }
     }
 
-    // BLOK PACKAGING UNTUK MENGATASI ERROR DUPLIKASI FILE
+    // Mengatasi error duplikasi file META-INF dari library Google
     packaging {
         resources {
             excludes += "META-INF/INDEX.LIST"
@@ -55,12 +60,13 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     
-    // Library Baru Google GenAI
+    // Library Resmi Google GenAI
     implementation("com.google.genai:google-genai:0.5.0")
     
-    // Gson untuk mendukung library Google GenAI
+    // Gson diperlukan oleh library Google GenAI
     implementation("com.google.code.gson:gson:2.10.1")
     
+    // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     
     testImplementation("junit:junit:4.13.2")
