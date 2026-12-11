@@ -3,8 +3,11 @@ package com.aminsambung.tradinganalyst
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,9 +35,20 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri?.let {
-            val inputStream = contentResolver.openInputStream(it)
-            selectedBitmap = BitmapFactory.decodeStream(inputStream)
-            ivChartPreview.setImageBitmap(selectedBitmap)
+            try {
+                val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, it))
+                } else {
+                    val inputStream = contentResolver.openInputStream(it)
+                    BitmapFactory.decodeStream(inputStream)
+                }
+                
+                // Kecilkan gambar agar aman
+                selectedBitmap = resizeBitmap(bitmap, 1024)
+                ivChartPreview.setImageBitmap(selectedBitmap)
+            } catch (e: Exception) {
+                Toast.makeText(this, "Gagal memuat gambar", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -50,14 +64,11 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         tvResult = findViewById(R.id.tvResult)
 
-        // Muat API Key yang tersimpan
         val prefs = getSharedPreferences("TradingPrefs", Context.MODE_PRIVATE)
         etApiKey.setText(prefs.getString("GEMINI_API_KEY", ""))
 
-        // Setup Pilihan Pair
         val pairs = arrayOf("EUR/USD (Scalping M1/M5)", "GBP/USD (Scalping M1/M5)", "XAU/USD (Gold)", "USD/JPY", "Pair Lain Sesuai Chart")
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, pairs)
-        spinnerPair.adapter = adapter
+        spinnerPair.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, pairs)
 
         btnPickImage.setOnClickListener {
             pickImageLauncher.launch("image/*")
@@ -70,9 +81,7 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // Simpan API Key agar tidak perlu ketik ulang
             prefs.edit().putString("GEMINI_API_KEY", apiKey).apply()
-
             val selectedPair = spinnerPair.selectedItem.toString()
             analyzeMarket(apiKey, selectedPair, selectedBitmap)
         }
@@ -86,7 +95,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val generativeModel = GenerativeModel(
-                    modelName = "gemini-2.5-flash",
+                    modelName = "gemini-1.5-flash", // Model stabil
                     apiKey = apiKey
                 )
 
@@ -116,11 +125,22 @@ class MainActivity : AppCompatActivity() {
 
                 tvResult.text = response.text ?: "Tidak ada respons dari AI."
             } catch (e: Exception) {
+                Log.e("GeminiError", "Error: ", e)
                 tvResult.text = "Gagal menganalisa: ${e.localizedMessage}\n\nPastikan koneksi internet stabil dan API Key valid."
             } finally {
                 progressBar.visibility = View.GONE
                 btnAnalyze.isEnabled = true
             }
         }
+    }
+
+    private fun resizeBitmap(bitmap: Bitmap, maxSize: Int): Bitmap {
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= maxSize && height <= maxSize) return bitmap
+        val ratio = width.toFloat() / height.toFloat()
+        val newWidth = if (ratio > 1) maxSize else (maxSize * ratio).toInt()
+        val newHeight = if (ratio > 1) (maxSize / ratio).toInt() else maxSize
+        return Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
     }
 }
