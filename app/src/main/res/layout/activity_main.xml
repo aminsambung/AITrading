@@ -10,7 +10,6 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Judul Aplikasi -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -27,31 +26,17 @@
             android:textColor="#8E9BAE"
             android:textSize="13sp" />
 
-        <!-- Indikator Status Koneksi -->
-        <TextView
-            android:id="@+id/tvConnectionStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:text="Memeriksa koneksi..."
-            android:textColor="#FFC107" 
-            android:textSize="12sp"
-            android:textStyle="bold" />
-        
-        <!-- Input API Key -->
         <EditText
             android:id="@+id/etApiKey"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="#1E2229"
-            android:hint="Tempel Gemini API Key di sini..."
+            android:hint="Tempel Gemini API Key..."
             android:inputType="textPassword"
             android:padding="12dp"
             android:textColor="#FFFFFF"
-            android:textColorHint="#6C757D"
-            android:textSize="14sp" />
+            android:textColorHint="#6C757D" />
 
-        <!-- Pilihan Pair -->
         <Spinner
             android:id="@+id/spinnerPair"
             android:layout_width="match_parent"
@@ -61,54 +46,15 @@
             android:paddingLeft="12dp"
             android:paddingRight="12dp" />
 
-        <!-- Pilihan Model AI -->
-        <Spinner
-            android:id="@+id/spinnerModel"
+        <!-- 1 Gambar -->
+        <ImageView
+            android:id="@+id/ivChartPreview"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="8dp"
-            android:background="#1E2229"
-            android:paddingLeft="12dp"
-            android:paddingRight="12dp" />
-
-        <!-- Preview 3 Screenshot MT5 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="200dp"
             android:layout_marginTop="12dp"
-            android:orientation="horizontal"
-            android:weightSum="3">
-
-            <ImageView
-                android:id="@+id/ivChart1"
-                android:layout_width="0dp"
-                android:layout_height="100dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="4dp"
-                android:background="#1E2229"
-                android:scaleType="centerInside"
-                android:src="@android:drawable/ic_menu_gallery" />
-
-            <ImageView
-                android:id="@+id/ivChart2"
-                android:layout_width="0dp"
-                android:layout_height="100dp"
-                android:layout_weight="1"
-                android:layout_marginHorizontal="4dp"
-                android:background="#1E2229"
-                android:scaleType="centerInside"
-                android:src="@android:drawable/ic_menu_gallery" />
-
-            <ImageView
-                android:id="@+id/ivChart3"
-                android:layout_width="0dp"
-                android:layout_height="100dp"
-                android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:background="#1E2229"
-                android:scaleType="centerInside"
-                android:src="@android:drawable/ic_menu_gallery" />
-        </LinearLayout>
+            android:background="#1E2229"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/ic_menu_gallery" />
 
         <Button
             android:id="@+id/btnPickImage"
@@ -116,10 +62,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:backgroundTint="#2B313B"
-            android:text="Pilih Screenshot Chart (Bisa Pilih 3)"
+            android:text="Pilih Screenshot Chart"
             android:textColor="#FFFFFF" />
 
-        <!-- Tombol Eksekusi Analisa -->
         <Button
             android:id="@+id/btnAnalyze"
             android:layout_width="match_parent"
@@ -130,7 +75,6 @@
             android:textColor="#000000"
             android:textStyle="bold" />
 
-        <!-- Loading Indicator -->
         <ProgressBar
             android:id="@+id/progressBar"
             android:layout_width="wrap_content"
@@ -139,74 +83,17 @@
             android:layout_marginTop="16dp"
             android:visibility="gone" />
 
-        <!-- ========================================== -->
-        <!-- KOTAK HASIL ANALISA (Warna berubah dinamis)-->
-        <!-- ========================================== -->
-        <LinearLayout
-            android:id="@+id/layoutHasilAnalisa"
+        <TextView
+            android:id="@+id/tvResult"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:background="#1E2229"
-            android:orientation="vertical"
-            android:padding="12dp"
-            android:visibility="gone">
-
-            <!-- Header Sinyal (Teks BUY/SELL Besar) -->
-            <TextView
-                android:id="@+id/tvSignalAction"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:paddingBottom="12dp"
-                android:text="SINYAL: MENUNGGU..."
-                android:textColor="#FFFFFF"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-            <!-- TABEL ANALISA -->
-            <TableLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:stretchColumns="1">
-
-                <!-- Baris 1: Tren -->
-                <TableRow android:paddingVertical="10dp">
-                    <TextView android:text="TREN" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
-                    <TextView android:id="@+id/tvTren" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp"/>
-                </TableRow>
-                <View android:layout_height="1dp" android:background="#55FFFFFF" />
-
-                <!-- Baris 2: Entry -->
-                <TableRow android:paddingVertical="10dp">
-                    <TextView android:text="ENTRY" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
-                    <TextView android:id="@+id/tvEntry" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp"/>
-                </TableRow>
-                <View android:layout_height="1dp" android:background="#55FFFFFF" />
-
-                <!-- Baris 3: Take Profit -->
-                <TableRow android:paddingVertical="10dp">
-                    <TextView android:text="TAKE PROFIT" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
-                    <TextView android:id="@+id/tvTp" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp"/>
-                </TableRow>
-                <View android:layout_height="1dp" android:background="#55FFFFFF" />
-
-                <!-- Baris 4: Stop Loss -->
-                <TableRow android:paddingVertical="10dp">
-                    <TextView android:text="STOP LOSS" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
-                    <TextView android:id="@+id/tvSl" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp"/>
-                </TableRow>
-                <View android:layout_height="1dp" android:background="#55FFFFFF" />
-
-                <!-- Baris 5: Alasan Teknikal -->
-                <TableRow android:paddingVertical="10dp">
-                    <TextView android:text="ALASAN" android:textColor="#E0E6ED" android:textStyle="bold" android:textSize="14sp" />
-                    <TextView android:id="@+id/tvAlasan" android:text="-" android:textColor="#FFFFFF" android:textSize="14sp" android:paddingLeft="8dp" android:lineSpacingExtra="2dp"/>
-                </TableRow>
-
-            </TableLayout>
-        </LinearLayout>
-        <!-- ========================================== -->
+            android:padding="16dp"
+            android:text="Hasil analisa akan muncul di sini..."
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:lineSpacingExtra="4dp" />
 
     </LinearLayout>
 </ScrollView>
