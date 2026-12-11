@@ -13,6 +13,8 @@ import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.text.HtmlCompat // Tambahkan import ini untuk merapikan teks
 import androidx.lifecycle.lifecycleScope
 import com.google.ai.client.generativeai.GenerativeModel
 import com.google.ai.client.generativeai.type.content
@@ -31,7 +33,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var tvResult: TextView
     private lateinit var tvConnectionStatus: TextView
-    private lateinit var btnLogout: ImageButton // Tambahan untuk Logout
+    private lateinit var btnLogout: ImageButton
+    private lateinit var tvSignalBox: TextView
 
     private var bitmap1: Bitmap? = null
     private var bitmap2: Bitmap? = null
@@ -86,31 +89,26 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         tvResult = findViewById(R.id.tvResult)
         tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
-        btnLogout = findViewById(R.id.btnLogout) // Inisialisasi tombol Logout
+        btnLogout = findViewById(R.id.btnLogout)
+        tvSignalBox = findViewById(R.id.tvSignalBox)
 
-        // Cek Status Koneksi
         val prefs = getSharedPreferences("TradingPrefs", Context.MODE_PRIVATE)
         val apiKey = prefs.getString("GEMINI_API_KEY", "")
         
         if (!apiKey.isNullOrEmpty()) {
             tvConnectionStatus.text = "Terhubung"
-            tvConnectionStatus.setTextColor(Color.parseColor("#00C853")) // Hijau
+            tvConnectionStatus.setTextColor(Color.parseColor("#00C853"))
         } else {
             tvConnectionStatus.text = "Tidak Terhubung"
             tvConnectionStatus.setTextColor(Color.RED)
         }
 
-        // Logika Tombol Ganti API Key (Logout)
         btnLogout.setOnClickListener {
-            // Hapus API Key dari penyimpanan
             prefs.edit().remove("GEMINI_API_KEY").apply()
-            
             Toast.makeText(this, "API Key dihapus. Silakan login ulang.", Toast.LENGTH_SHORT).show()
-            
-            // Pindah kembali ke halaman Login
             val intent = Intent(this, LoginActivity::class.java)
             startActivity(intent)
-            finish() // Tutup Dashboard agar tidak bisa di-back
+            finish()
         }
 
         val pairs = arrayOf("EUR/USD (Scalping M1/M5)", "GBP/USD (Scalping M1/M5)", "XAU/USD (Gold)", "USD/JPY")
@@ -139,6 +137,7 @@ class MainActivity : AppCompatActivity() {
     private fun analyzeMarket(apiKey: String, pair: String) {
         progressBar.visibility = View.VISIBLE
         btnAnalyze.isEnabled = false
+        tvSignalBox.visibility = View.GONE 
         tvResult.text = "Sedang menganalisa $imagesPickedCount gambar chart $pair..."
 
         lifecycleScope.launch {
@@ -173,7 +172,37 @@ class MainActivity : AppCompatActivity() {
                     generativeModel.generateContent(inputContent)
                 }
 
-                tvResult.text = response.text ?: "Tidak ada respons dari AI."
+                val hasilAI = response.text ?: "Tidak ada respons dari AI."
+                
+                // --- 1. RAPIKAN TEKS MENGGUNAKAN HTMLCOMPAT ---
+                // Ini akan mengubah **teks** menjadi huruf tebal yang rapi dan menghapus tanda bintang
+                val formattedText = formatTextForDisplay(hasilAI)
+                tvResult.text = formattedText
+                
+                // --- 2. LOGIKA KOTAK WARNA ---
+                if (hasilAI.contains("BUY", ignoreCase = true) && !hasilAI.contains("SELL", ignoreCase = true)) {
+                    // Kotak Hijau
+                    tvSignalBox.text = "SINYAL: BUY"
+                    tvSignalBox.setTextColor(Color.BLACK)
+                    tvSignalBox.background = ContextCompat.getDrawable(this@MainActivity, android.R.color.holo_green_dark)
+                    // Ganti warna background dengan kode hex (karena holo_green_dark mungkin terlalu terang)
+                    tvSignalBox.setBackgroundColor(Color.parseColor("#00C853")) 
+                
+                } else if (hasilAI.contains("SELL", ignoreCase = true)) {
+                    // Kotak Merah
+                    tvSignalBox.text = "SINYAL: SELL"
+                    tvSignalBox.setTextColor(Color.WHITE)
+                    tvSignalBox.setBackgroundColor(Color.parseColor("#FF3D00"))
+                
+                } else {
+                    // Kotak Abu-abu
+                    tvSignalBox.text = "SINYAL: WAIT / NO TRADE"
+                    tvSignalBox.setTextColor(Color.WHITE)
+                    tvSignalBox.setBackgroundColor(Color.parseColor("#6C757D"))
+                }
+                
+                tvSignalBox.visibility = View.VISIBLE
+
             } catch (e: Exception) {
                 tvResult.text = "Gagal menganalisa: ${e.localizedMessage}"
             } finally {
@@ -181,6 +210,22 @@ class MainActivity : AppCompatActivity() {
                 btnAnalyze.isEnabled = true
             }
         }
+    }
+
+    // --- FUNGSI UNTUK MERAPIKAN TEKS AI (MARKDOWN TO HTML) ---
+    private fun formatTextForDisplay(text: String): android.text.Spanned {
+        // Mengubah format **teks** menjadi <b>teks</b> (huruf tebal)
+        var htmlText = text.replace("**", "<b>", false).replace("**", "</b>", false)
+        
+        // Mengubah format *teks* (miring) menjadi <i>teks</i>
+        // (Opsional, jika AI sering pakai tanda bintang tunggal)
+        htmlText = htmlText.replace(Regex("\\*([^*]+)\\*"), "<i>$1</i>")
+        
+        // Mengubah baris baru menjadi tag <br> agar tidak menempel
+        htmlText = htmlText.replace("\n", "<br>")
+        
+        // Menggunakan HtmlCompat agar bisa dibaca oleh TextView
+        return HtmlCompat.fromHtml(htmlText, HtmlCompat.FROM_HTML_MODE_LEGACY)
     }
 
     private fun resizeBitmap(bitmap: Bitmap, maxSize: Int): Bitmap {
