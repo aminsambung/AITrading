@@ -3,6 +3,7 @@ package com.aminsambung.tradinganalyst
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
@@ -20,7 +21,6 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var etApiKey: EditText
     private lateinit var spinnerPair: Spinner
     private lateinit var ivChart1: ImageView
     private lateinit var ivChart2: ImageView
@@ -29,19 +29,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnAnalyze: Button
     private lateinit var progressBar: ProgressBar
     private lateinit var tvResult: TextView
+    private lateinit var tvConnectionStatus: TextView
 
-    // Variabel untuk menyimpan 3 gambar
     private var bitmap1: Bitmap? = null
     private var bitmap2: Bitmap? = null
     private var bitmap3: Bitmap? = null
     private var imagesPickedCount = 0
 
-    // Launcher untuk memilih hingga 3 gambar sekaligus
     private val pickImagesLauncher = registerForActivityResult(
         ActivityResultContracts.GetMultipleContents()
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
-            // Reset gambar lama
             bitmap1 = null; bitmap2 = null; bitmap3 = null
             ivChart1.setImageResource(android.R.drawable.ic_menu_gallery)
             ivChart2.setImageResource(android.R.drawable.ic_menu_gallery)
@@ -59,8 +57,6 @@ class MainActivity : AppCompatActivity() {
                         val inputStream = contentResolver.openInputStream(uri)
                         BitmapFactory.decodeStream(inputStream)
                     }
-                    
-                    // Kecilkan gambar agar tidak berat
                     val resized = resizeBitmap(bitmap, 1024)
                     when (i) {
                         0 -> { bitmap1 = resized; ivChart1.setImageBitmap(resized) }
@@ -79,7 +75,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        etApiKey = findViewById(R.id.etApiKey)
         spinnerPair = findViewById(R.id.spinnerPair)
         ivChart1 = findViewById(R.id.ivChart1)
         ivChart2 = findViewById(R.id.ivChart2)
@@ -88,9 +83,19 @@ class MainActivity : AppCompatActivity() {
         btnAnalyze = findViewById(R.id.btnAnalyze)
         progressBar = findViewById(R.id.progressBar)
         tvResult = findViewById(R.id.tvResult)
+        tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
 
+        // Cek Status Koneksi (API Key tersimpan)
         val prefs = getSharedPreferences("TradingPrefs", Context.MODE_PRIVATE)
-        etApiKey.setText(prefs.getString("GEMINI_API_KEY", ""))
+        val apiKey = prefs.getString("GEMINI_API_KEY", "")
+        
+        if (!apiKey.isNullOrEmpty()) {
+            tvConnectionStatus.text = "Terhubung"
+            tvConnectionStatus.setTextColor(Color.parseColor("#00C853")) // Hijau
+        } else {
+            tvConnectionStatus.text = "Tidak Terhubung"
+            tvConnectionStatus.setTextColor(Color.RED)
+        }
 
         val pairs = arrayOf("EUR/USD (Scalping M1/M5)", "GBP/USD (Scalping M1/M5)", "XAU/USD (Gold)", "USD/JPY")
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, pairs)
@@ -101,17 +106,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnAnalyze.setOnClickListener {
-            val apiKey = etApiKey.text.toString().trim()
-            if (apiKey.isEmpty()) {
-                Toast.makeText(this, "Masukkan Gemini API Key terlebih dahulu!", Toast.LENGTH_SHORT).show()
+            if (apiKey.isNullOrEmpty()) {
+                Toast.makeText(this, "API Key tidak ditemukan. Silakan login ulang.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             if (bitmap1 == null && bitmap2 == null && bitmap3 == null) {
-                Toast.makeText(this, "Pilih minimal 1 gambar chart terlebih dahulu!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Pilih minimal 1 gambar chart!", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
-            prefs.edit().putString("GEMINI_API_KEY", apiKey).apply()
             val selectedPair = spinnerPair.selectedItem.toString()
             analyzeMarket(apiKey, selectedPair)
         }
@@ -125,32 +128,28 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val generativeModel = GenerativeModel(
-                    modelName = "gemini-3.5-flash-lite", // Model stabil Anda
+                    modelName = "gemini-3.5-flash-lite",
                     apiKey = apiKey
                 )
 
                 val promptText = """
                     Bertindaklah sebagai Profesional Trading Analyst khusus scalping & intraday.
                     Analisa pasangan mata uang: $pair.
-                    Saya melampirkan $imagesPickedCount gambar screenshot chart MT5 (kemungkinan kombinasi Timeframe M5, M15, dan H1).
+                    Saya melampirkan $imagesPickedCount gambar screenshot chart MT5.
                     
                     Tugas Anda: Lakukan Multi-Timeframe Analysis.
-                    Bandingkan tren di setiap gambar. Apakah tren di TF kecil sejalan dengan TF besar?
-                    
-                    Berikan output langsung, tegas, dan terstruktur dengan format:
+                    Berikan output dengan format:
                     1. STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
                     2. SINYAL AKSI: (BUY / SELL / WAIT)
-                    3. HARGA ENTRY: (Angka spesifik)
-                    4. TAKE PROFIT (TP): (TP1 & TP2)
-                    5. STOP LOSS (SL): (Angka spesifik)
-                    6. ALASAN TEKNIKAL SINGKAT: (Jelaskan konfirmasi antar timeframe)
+                    3. HARGA ENTRY: (Angka)
+                    4. TAKE PROFIT (TP): (Angka)
+                    5. STOP LOSS (SL): (Angka)
+                    6. ALASAN TEKNIKAL: (Maksimal 3 poin padat)
                 """.trimIndent()
 
                 val response = withContext(Dispatchers.IO) {
                     val inputContent = content {
-                        // Masukkan teks
                         text(promptText)
-                        // Masukkan gambar yang tersedia
                         bitmap1?.let { image(it) }
                         bitmap2?.let { image(it) }
                         bitmap3?.let { image(it) }
@@ -160,7 +159,7 @@ class MainActivity : AppCompatActivity() {
 
                 tvResult.text = response.text ?: "Tidak ada respons dari AI."
             } catch (e: Exception) {
-                tvResult.text = "Gagal menganalisa: ${e.localizedMessage}\n\nPastikan koneksi internet stabil dan API Key valid."
+                tvResult.text = "Gagal menganalisa: ${e.localizedMessage}"
             } finally {
                 progressBar.visibility = View.GONE
                 btnAnalyze.isEnabled = true
@@ -168,7 +167,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Fungsi untuk mengecilkan gambar agar tidak OutOfMemory
     private fun resizeBitmap(bitmap: Bitmap, maxSize: Int): Bitmap {
         val width = bitmap.width
         val height = bitmap.height
