@@ -1,6 +1,7 @@
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
+    // UBAH ALIAS MENJADI ID AGAR TIDAK ERROR DI GITHUB ACTIONS
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
 
 android {
@@ -9,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "com.aminsambung.tradinganalyst"
-        minSdk = 24
+        minSdk = 24 // Kembali ke 24 karena kita pakai library lama yang stabil
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
@@ -19,6 +20,7 @@ android {
 
     buildTypes {
         release {
+            // Matikan Minify (R8) sementara agar tidak ada kode library yang terhapus
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -41,7 +43,7 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     
-    // Google Generative AI (Gemini SDK) & Coroutines
+    // LIBRARY LAMA YANG STABIL
     implementation("com.google.ai.client.generativeai:generativeai:0.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     
