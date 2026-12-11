@@ -10,80 +10,68 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="AI Trading Analyst"
-            android:textColor="#FFFFFF"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:text="Scalping M1/M5 &amp; Intraday MT5 Analyzer"
-            android:textColor="#8E9BAE"
-            android:textSize="13sp" />
-
-        <EditText
-            android:id="@+id/etApiKey"
+        <!-- Header Dashboard -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#1E2229"
-            android:hint="Tempel Gemini API Key di sini..."
-            android:inputType="textPassword"
-            android:padding="12dp"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#6C757D"
-            android:textSize="14sp" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="16dp">
+            
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="AI Trading Analyst"
+                    android:textColor="#FFFFFF"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Scalping M1/M5 &amp; Intraday"
+                    android:textColor="#8E9BAE"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Indikator Status Koneksi -->
+            <TextView
+                android:id="@+id/tvConnectionStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tidak Terhubung"
+                android:textColor="#FF3D00"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="#1E2229"
+                android:padding="8dp"/>
+        </LinearLayout>
 
         <Spinner
             android:id="@+id/spinnerPair"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:layout_marginTop="12dp"
             android:background="#1E2229"
             android:paddingHorizontal="12dp" />
 
-        <!-- KOTAK 3 GAMBAR (BISA DI-SCROLL KE SAMPING) -->
+        <!-- KOTAK 3 GAMBAR -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:background="#1E2229">
-
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:padding="8dp">
-
-                <ImageView
-                    android:id="@+id/ivChart1"
-                    android:layout_width="200dp"
-                    android:layout_height="150dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="#2B313B"
-                    android:scaleType="centerInside"
-                    android:src="@android:drawable/ic_menu_gallery" />
-
-                <ImageView
-                    android:id="@+id/ivChart2"
-                    android:layout_width="200dp"
-                    android:layout_height="150dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="#2B313B"
-                    android:scaleType="centerInside"
-                    android:src="@android:drawable/ic_menu_gallery" />
-
-                <ImageView
-                    android:id="@+id/ivChart3"
-                    android:layout_width="200dp"
-                    android:layout_height="150dp"
-                    android:background="#2B313B"
-                    android:scaleType="centerInside"
-                    android:src="@android:drawable/ic_menu_gallery" />
+                <ImageView android:id="@+id/ivChart1" android:layout_width="200dp" android:layout_height="150dp" android:layout_marginEnd="8dp" android:background="#2B313B" android:scaleType="centerInside" android:src="@android:drawable/ic_menu_gallery" />
+                <ImageView android:id="@+id/ivChart2" android:layout_width="200dp" android:layout_height="150dp" android:layout_marginEnd="8dp" android:background="#2B313B" android:scaleType="centerInside" android:src="@android:drawable/ic_menu_gallery" />
+                <ImageView android:id="@+id/ivChart3" android:layout_width="200dp" android:layout_height="150dp" android:background="#2B313B" android:scaleType="centerInside" android:src="@android:drawable/ic_menu_gallery" />
             </LinearLayout>
         </HorizontalScrollView>
 
@@ -93,7 +81,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:backgroundTint="#2B313B"
-            android:text="Pilih 3 Screenshot Chart (M5, M15, H1)"
+            android:text="Pilih 3 Screenshot Chart"
             android:textColor="#FFFFFF" />
 
         <Button
@@ -102,7 +90,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="12dp"
             android:backgroundTint="#00C853"
-            android:text="ANALISA MARKET SEKARANG"
+            android:text="ANALISA MARKET"
             android:textColor="#000000"
             android:textStyle="bold" />
 
@@ -122,7 +110,7 @@
             android:background="#1E2229"
             android:lineSpacingExtra="4dp"
             android:padding="16dp"
-            android:text="Hasil sinyal BUY/SELL, Entry, TP, dan SL akan muncul di sini..."
+            android:text="Hasil sinyal akan muncul di sini..."
             android:textColor="#E0E6ED"
             android:textSize="14sp" />
 
