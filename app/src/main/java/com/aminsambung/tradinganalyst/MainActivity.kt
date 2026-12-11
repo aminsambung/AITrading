@@ -1,6 +1,7 @@
 package com.aminsambung.tradinganalyst
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -30,6 +31,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var tvResult: TextView
     private lateinit var tvConnectionStatus: TextView
+    private lateinit var btnLogout: ImageButton // Tambahan untuk Logout
 
     private var bitmap1: Bitmap? = null
     private var bitmap2: Bitmap? = null
@@ -84,8 +86,9 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         tvResult = findViewById(R.id.tvResult)
         tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
+        btnLogout = findViewById(R.id.btnLogout) // Inisialisasi tombol Logout
 
-        // Cek Status Koneksi (API Key tersimpan)
+        // Cek Status Koneksi
         val prefs = getSharedPreferences("TradingPrefs", Context.MODE_PRIVATE)
         val apiKey = prefs.getString("GEMINI_API_KEY", "")
         
@@ -95,6 +98,19 @@ class MainActivity : AppCompatActivity() {
         } else {
             tvConnectionStatus.text = "Tidak Terhubung"
             tvConnectionStatus.setTextColor(Color.RED)
+        }
+
+        // Logika Tombol Ganti API Key (Logout)
+        btnLogout.setOnClickListener {
+            // Hapus API Key dari penyimpanan
+            prefs.edit().remove("GEMINI_API_KEY").apply()
+            
+            Toast.makeText(this, "API Key dihapus. Silakan login ulang.", Toast.LENGTH_SHORT).show()
+            
+            // Pindah kembali ke halaman Login
+            val intent = Intent(this, LoginActivity::class.java)
+            startActivity(intent)
+            finish() // Tutup Dashboard agar tidak bisa di-back
         }
 
         val pairs = arrayOf("EUR/USD (Scalping M1/M5)", "GBP/USD (Scalping M1/M5)", "XAU/USD (Gold)", "USD/JPY")
