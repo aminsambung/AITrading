@@ -26,27 +26,29 @@
             android:textColor="#8E9BAE"
             android:textSize="13sp" />
 
+        <!-- Input API Key -->
         <EditText
             android:id="@+id/etApiKey"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="#1E2229"
-            android:hint="Tempel Gemini API Key..."
+            android:hint="Tempel Gemini API Key di sini..."
             android:inputType="textPassword"
             android:padding="12dp"
             android:textColor="#FFFFFF"
-            android:textColorHint="#6C757D" />
+            android:textColorHint="#6C757D"
+            android:textSize="14sp" />
 
+        <!-- Pilihan Pair -->
         <Spinner
             android:id="@+id/spinnerPair"
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginTop="12dp"
             android:background="#1E2229"
-            android:paddingLeft="12dp"
-            android:paddingRight="12dp" />
+            android:paddingHorizontal="12dp" />
 
-        <!-- 1 Gambar -->
+        <!-- Preview Screenshot MT5 -->
         <ImageView
             android:id="@+id/ivChartPreview"
             android:layout_width="match_parent"
@@ -62,9 +64,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:backgroundTint="#2B313B"
-            android:text="Pilih Screenshot Chart"
+            android:text="Pilih Screenshot Chart MT5"
             android:textColor="#FFFFFF" />
 
+        <!-- Tombol Eksekusi Analisa -->
         <Button
             android:id="@+id/btnAnalyze"
             android:layout_width="match_parent"
@@ -83,17 +86,18 @@
             android:layout_marginTop="16dp"
             android:visibility="gone" />
 
+        <!-- Hasil Analisa -->
         <TextView
             android:id="@+id/tvResult"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:background="#1E2229"
+            android:lineSpacingExtra="4dp"
             android:padding="16dp"
-            android:text="Hasil analisa akan muncul di sini..."
-            android:textColor="#FFFFFF"
-            android:textSize="14sp"
-            android:lineSpacingExtra="4dp" />
+            android:text="Hasil sinyal BUY/SELL, Entry, TP, dan SL akan muncul di sini..."
+            android:textColor="#E0E6ED"
+            android:textSize="14sp" />
 
     </LinearLayout>
 </ScrollView>
