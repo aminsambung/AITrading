@@ -50,12 +50,10 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         tvResult = findViewById(R.id.tvResult)
 
-        // Muat API Key yang tersimpan
         val prefs = getSharedPreferences("TradingPrefs", Context.MODE_PRIVATE)
         etApiKey.setText(prefs.getString("GEMINI_API_KEY", ""))
 
-        // Setup Pilihan Pair
-        val pairs = arrayOf("EUR/USD (Scalping M1/M5)", "GBP/USD (Scalping M1/M5)", "XAU/USD (Gold)", "USD/JPY", "Pair Lain Sesuai Chart")
+        val pairs = arrayOf("EUR/USD (Scalping M1/M5)", "GBP/USD (Scalping M1/M5)", "XAU/USD (Gold)", "USD/JPY")
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, pairs)
         spinnerPair.adapter = adapter
 
@@ -70,7 +68,6 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // Simpan API Key agar tidak perlu ketik ulang
             prefs.edit().putString("GEMINI_API_KEY", apiKey).apply()
 
             val selectedPair = spinnerPair.selectedItem.toString()
@@ -93,7 +90,7 @@ class MainActivity : AppCompatActivity() {
                 val promptText = """
                     Bertindaklah sebagai Profesional Trading Analyst khusus scalping & intraday.
                     Analisa pasangan mata uang: $pair.
-                    ${if (chartBitmap != null) "Gunakan gambar screenshot chart MT5 terlampir sebagai acuan utama harga dan indikator (EMA, RSI, Stochastic, Support/Resistance)." else "Berikan analisa struktur pasar terkini."}
+                    ${if (chartBitmap != null) "Gunakan gambar screenshot chart MT5 terlampir sebagai acuan utama harga dan indikator." else "Berikan analisa struktur pasar terkini."}
                     
                     Berikan output langsung, tegas, dan terstruktur dengan format:
                     1. STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
