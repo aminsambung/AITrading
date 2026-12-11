@@ -27,6 +27,17 @@
             android:textColor="#8E9BAE"
             android:textSize="13sp" />
 
+        <!-- Indikator Status Koneksi -->
+        <TextView
+            android:id="@+id/tvConnectionStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:text="Memeriksa koneksi..."
+            android:textColor="#FFC107" 
+            android:textSize="12sp"
+            android:textStyle="bold" />
+        
         <!-- Input API Key -->
         <EditText
             android:id="@+id/etApiKey"
