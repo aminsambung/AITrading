@@ -26,7 +26,6 @@
             android:textColor="#8E9BAE"
             android:textSize="13sp" />
 
-        <!-- Input API Key -->
         <EditText
             android:id="@+id/etApiKey"
             android:layout_width="match_parent"
@@ -39,7 +38,6 @@
             android:textColorHint="#6C757D"
             android:textSize="14sp" />
 
-        <!-- Pilihan Pair -->
         <Spinner
             android:id="@+id/spinnerPair"
             android:layout_width="match_parent"
@@ -48,15 +46,46 @@
             android:background="#1E2229"
             android:paddingHorizontal="12dp" />
 
-        <!-- Preview Screenshot MT5 -->
-        <ImageView
-            android:id="@+id/ivChartPreview"
+        <!-- KOTAK 3 GAMBAR (BISA DI-SCROLL KE SAMPING) -->
+        <HorizontalScrollView
             android:layout_width="match_parent"
-            android:layout_height="200dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="#1E2229"
-            android:scaleType="centerInside"
-            android:src="@android:drawable/ic_menu_gallery" />
+            android:background="#1E2229">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:padding="8dp">
+
+                <ImageView
+                    android:id="@+id/ivChart1"
+                    android:layout_width="200dp"
+                    android:layout_height="150dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="#2B313B"
+                    android:scaleType="centerInside"
+                    android:src="@android:drawable/ic_menu_gallery" />
+
+                <ImageView
+                    android:id="@+id/ivChart2"
+                    android:layout_width="200dp"
+                    android:layout_height="150dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="#2B313B"
+                    android:scaleType="centerInside"
+                    android:src="@android:drawable/ic_menu_gallery" />
+
+                <ImageView
+                    android:id="@+id/ivChart3"
+                    android:layout_width="200dp"
+                    android:layout_height="150dp"
+                    android:background="#2B313B"
+                    android:scaleType="centerInside"
+                    android:src="@android:drawable/ic_menu_gallery" />
+            </LinearLayout>
+        </HorizontalScrollView>
 
         <Button
             android:id="@+id/btnPickImage"
@@ -64,10 +93,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:backgroundTint="#2B313B"
-            android:text="Pilih Screenshot Chart MT5"
+            android:text="Pilih 3 Screenshot Chart (M5, M15, H1)"
             android:textColor="#FFFFFF" />
 
-        <!-- Tombol Eksekusi Analisa -->
         <Button
             android:id="@+id/btnAnalyze"
             android:layout_width="match_parent"
@@ -86,7 +114,6 @@
             android:layout_marginTop="16dp"
             android:visibility="gone" />
 
-        <!-- Hasil Analisa -->
         <TextView
             android:id="@+id/tvResult"
             android:layout_width="match_parent"
