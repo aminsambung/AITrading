@@ -13,8 +13,7 @@ import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.core.text.HtmlCompat // Tambahkan import ini untuk merapikan teks
+import androidx.core.text.HtmlCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.ai.client.generativeai.GenerativeModel
 import com.google.ai.client.generativeai.type.content
@@ -34,7 +33,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvResult: TextView
     private lateinit var tvConnectionStatus: TextView
     private lateinit var btnLogout: ImageButton
+    
+    // Komponen Kotak Waktu
     private lateinit var tvSignalBox: TextView
+    private lateinit var layoutTimeframes: LinearLayout
+    private lateinit var tvTf10m: TextView
+    private lateinit var tvTf30m: TextView
+    private lateinit var tvTf60m: TextView
 
     private var bitmap1: Bitmap? = null
     private var bitmap2: Bitmap? = null
@@ -90,7 +95,12 @@ class MainActivity : AppCompatActivity() {
         tvResult = findViewById(R.id.tvResult)
         tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
         btnLogout = findViewById(R.id.btnLogout)
+        
         tvSignalBox = findViewById(R.id.tvSignalBox)
+        layoutTimeframes = findViewById(R.id.layoutTimeframes)
+        tvTf10m = findViewById(R.id.tvTf10m)
+        tvTf30m = findViewById(R.id.tvTf30m)
+        tvTf60m = findViewById(R.id.tvTf60m)
 
         val prefs = getSharedPreferences("TradingPrefs", Context.MODE_PRIVATE)
         val apiKey = prefs.getString("GEMINI_API_KEY", "")
@@ -138,6 +148,7 @@ class MainActivity : AppCompatActivity() {
         progressBar.visibility = View.VISIBLE
         btnAnalyze.isEnabled = false
         tvSignalBox.visibility = View.GONE 
+        layoutTimeframes.visibility = View.GONE 
         tvResult.text = "Sedang menganalisa $imagesPickedCount gambar chart $pair..."
 
         lifecycleScope.launch {
@@ -147,19 +158,24 @@ class MainActivity : AppCompatActivity() {
                     apiKey = apiKey
                 )
 
+                // PROMPT BARU: Meminta prediksi 3 waktu
                 val promptText = """
                     Bertindaklah sebagai Profesional Trading Analyst khusus scalping & intraday.
                     Analisa pasangan mata uang: $pair.
                     Saya melampirkan $imagesPickedCount gambar screenshot chart MT5.
                     
-                    Tugas Anda: Lakukan Multi-Timeframe Analysis.
-                    Berikan output dengan format:
-                    1. STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
-                    2. SINYAL AKSI: (BUY / SELL / WAIT)
-                    3. HARGA ENTRY: (Angka)
-                    4. TAKE PROFIT (TP): (Angka)
-                    5. STOP LOSS (SL): (Angka)
-                    6. ALASAN TEKNIKAL: (Maksimal 3 poin padat)
+                    Tugas Anda: Lakukan analisa prediksi multi-waktu (10 menit, 30 menit, dan 60 menit ke depan).
+                    Berikan output dengan format PERSIS seperti ini:
+                    
+                    PREDIKSI 10 MENIT: (BUY / SELL / WAIT)
+                    PREDIKSI 30 MENIT: (BUY / SELL / WAIT)
+                    PREDIKSI 60 MENIT: (BUY / SELL / WAIT)
+                    
+                    STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
+                    HARGA ENTRY: (Angka)
+                    TAKE PROFIT (TP): (Angka)
+                    STOP LOSS (SL): (Angka)
+                    ALASAN TEKNIKAL: (Maksimal 3 poin padat)
                 """.trimIndent()
 
                 val response = withContext(Dispatchers.IO) {
@@ -174,34 +190,30 @@ class MainActivity : AppCompatActivity() {
 
                 val hasilAI = response.text ?: "Tidak ada respons dari AI."
                 
-                // --- 1. RAPIKAN TEKS MENGGUNAKAN HTMLCOMPAT ---
-                // Ini akan mengubah **teks** menjadi huruf tebal yang rapi dan menghapus tanda bintang
-                val formattedText = formatTextForDisplay(hasilAI)
-                tvResult.text = formattedText
+                // --- 1. EKSTRAK DATA PREDIKSI WAKTU ---
+                val prediksi10m = extractPrediction(hasilAI, "10 MENIT")
+                val prediksi30m = extractPrediction(hasilAI, "30 MENIT")
+                val prediksi60m = extractPrediction(hasilAI, "60 MENIT")
+
+                // --- 2. UPDATE KOTAK UTAMA (MENGIKUTI 10 MENIT) ---
+                updateSignalBox(tvSignalBox, prediksi10m)
                 
-                // --- 2. LOGIKA KOTAK WARNA ---
-                if (hasilAI.contains("BUY", ignoreCase = true) && !hasilAI.contains("SELL", ignoreCase = true)) {
-                    // Kotak Hijau
-                    tvSignalBox.text = "SINYAL: BUY"
-                    tvSignalBox.setTextColor(Color.BLACK)
-                    tvSignalBox.background = ContextCompat.getDrawable(this@MainActivity, android.R.color.holo_green_dark)
-                    // Ganti warna background dengan kode hex (karena holo_green_dark mungkin terlalu terang)
-                    tvSignalBox.setBackgroundColor(Color.parseColor("#00C853")) 
+                // --- 3. UPDATE 3 KOTAK KECIL ---
+                tvTf10m.text = HtmlCompat.fromHtml("<b>10M</b><br>$prediksi10m", HtmlCompat.FROM_HTML_MODE_LEGACY)
+                tvTf30m.text = HtmlCompat.fromHtml("<b>30M</b><br>$prediksi30m", HtmlCompat.FROM_HTML_MODE_LEGACY)
+                tvTf60m.text = HtmlCompat.fromHtml("<b>60M</b><br>$prediksi60m", HtmlCompat.FROM_HTML_MODE_LEGACY)
                 
-                } else if (hasilAI.contains("SELL", ignoreCase = true)) {
-                    // Kotak Merah
-                    tvSignalBox.text = "SINYAL: SELL"
-                    tvSignalBox.setTextColor(Color.WHITE)
-                    tvSignalBox.setBackgroundColor(Color.parseColor("#FF3D00"))
+                // Beri warna pada kotak kecil
+                setBoxColor(tvTf10m, prediksi10m)
+                setBoxColor(tvTf30m, prediksi30m)
+                setBoxColor(tvTf60m, prediksi60m)
+
+                // --- 4. RAPIKAN TEKS LENGKAP ---
+                tvResult.text = formatTextForDisplay(hasilAI)
                 
-                } else {
-                    // Kotak Abu-abu
-                    tvSignalBox.text = "SINYAL: WAIT / NO TRADE"
-                    tvSignalBox.setTextColor(Color.WHITE)
-                    tvSignalBox.setBackgroundColor(Color.parseColor("#6C757D"))
-                }
-                
+                // Tampilkan Kotak
                 tvSignalBox.visibility = View.VISIBLE
+                layoutTimeframes.visibility = View.VISIBLE
 
             } catch (e: Exception) {
                 tvResult.text = "Gagal menganalisa: ${e.localizedMessage}"
@@ -212,19 +224,51 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // --- FUNGSI UNTUK MERAPIKAN TEKS AI (MARKDOWN TO HTML) ---
+    // Fungsi untuk mengambil teks prediksi dari jawaban AI
+    private fun extractPrediction(hasilAI: String, timeframe: String): String {
+        val regex = Regex("(?i)PREDIKSI $timeframe:\\s*(.*)").find(hasilAI)
+        val result = regex?.groupValues?.get(1)?.trim() ?: "WAIT"
+        // Bersihkan jika AI menambahkan penjelasan di belakangnya
+        return if (result.contains("BUY", ignoreCase = true)) "BUY"
+               else if (result.contains("SELL", ignoreCase = true)) "SELL"
+               else "WAIT"
+    }
+
+    // Fungsi untuk mengatur warna kotak besar di atas
+    private fun updateSignalBox(textView: TextView, signal: String) {
+        when (signal) {
+            "BUY" -> {
+                textView.text = "SINYAL UTAMA (10M): BUY"
+                textView.setTextColor(Color.BLACK)
+                textView.setBackgroundColor(Color.parseColor("#00C853")) // Hijau
+            }
+            "SELL" -> {
+                textView.text = "SINYAL UTAMA (10M): SELL"
+                textView.setTextColor(Color.WHITE)
+                textView.setBackgroundColor(Color.parseColor("#FF3D00")) // Merah
+            }
+            else -> {
+                textView.text = "SINYAL UTAMA (10M): WAIT"
+                textView.setTextColor(Color.WHITE)
+                textView.setBackgroundColor(Color.parseColor("#6C757D")) // Abu-abu
+            }
+        }
+    }
+
+    // Fungsi untuk mengatur warna kotak kecil (10m, 30m, 60m)
+    private fun setBoxColor(textView: TextView, signal: String) {
+        when (signal) {
+            "BUY" -> textView.setBackgroundColor(Color.parseColor("#00C853")) // Hijau
+            "SELL" -> textView.setBackgroundColor(Color.parseColor("#FF3D00")) // Merah
+            else -> textView.setBackgroundColor(Color.parseColor("#6C757D")) // Abu-abu
+        }
+    }
+
+    // Fungsi untuk merapikan teks AI
     private fun formatTextForDisplay(text: String): android.text.Spanned {
-        // Mengubah format **teks** menjadi <b>teks</b> (huruf tebal)
         var htmlText = text.replace("**", "<b>", false).replace("**", "</b>", false)
-        
-        // Mengubah format *teks* (miring) menjadi <i>teks</i>
-        // (Opsional, jika AI sering pakai tanda bintang tunggal)
         htmlText = htmlText.replace(Regex("\\*([^*]+)\\*"), "<i>$1</i>")
-        
-        // Mengubah baris baru menjadi tag <br> agar tidak menempel
         htmlText = htmlText.replace("\n", "<br>")
-        
-        // Menggunakan HtmlCompat agar bisa dibaca oleh TextView
         return HtmlCompat.fromHtml(htmlText, HtmlCompat.FROM_HTML_MODE_LEGACY)
     }
 
