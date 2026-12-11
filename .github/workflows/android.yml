@@ -1,36 +1,33 @@
-name: Build Release APK
+name: Build Debug APK
 
 on:
   push:
     branches: [ "main", "master" ]
-  workflow_dispatch:
+  workflow_dispatch: # Memungkinkan Anda menjalankan build secara manual dari tab Actions
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
       
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
+          cache: gradle
           
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
         
-      # TAMBAHKAN LANGKAH INI UNTUK MEMBUAT KEYSTORE OTOMATIS
-      - name: Generate Keystore
-        run: |
-          keytool -genkey -v -keystore release.keystore -alias mykey -keyalg RSA -keysize 2048 -validity 10000 -storepass password123 -keypass password123 -dname "CN=Android Debug,O=Android,C=US"
-          
-      # BUILD APK RELEASE
-      - name: Build Release APK
-        run: ./gradlew assembleRelease -Pandroid.injected.signing.store.file=$(pwd)/release.keystore -Pandroid.injected.signing.store.password=password123 -Pandroid.injected.signing.key.alias=mykey -Pandroid.injected.signing.key.password=password123
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
         
-      - name: Upload APK
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-release
-          path: app/build/outputs/apk/release/app-release.apk
+          name: app-debug
+          # Lokasi file APK Debug hasil build
+          path: app/build/outputs/apk/debug/app-debug.apk
