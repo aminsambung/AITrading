@@ -1,79 +1,197 @@
-<!-- KOTAK SINYAL UTAMA (10 MENIT) -->
-<TextView
-    android:id="@+id/tvSignalBox"
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginTop="16dp"
-    android:gravity="center"
-    android:padding="16dp"
-    android:text="MENUNGGU ANALISA..."
-    android:textColor="#FFFFFF"
-    android:textSize="22sp"
-    android:textStyle="bold"
-    android:visibility="gone" />
+    android:layout_height="match_parent"
+    android:background="#121417"
+    android:padding="16dp">
 
-<!-- 3 KOTAK WAKTU (10M, 30M, 60M) -->
-<LinearLayout
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginTop="8dp"
-    android:orientation="horizontal"
-    android:weightSum="3"
-    android:visibility="gone"
-    android:id="@+id/layoutTimeframes">
-
-    <!-- Kotak 10 Menit -->
-    <TextView
-        android:id="@+id/tvTf10m"
-        android:layout_width="0dp"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:layout_marginEnd="4dp"
-        android:gravity="center"
-        android:padding="12dp"
-        android:text="10M\nWAIT"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:orientation="vertical">
 
-    <!-- Kotak 30 Menit -->
-    <TextView
-        android:id="@+id/tvTf30m"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:layout_marginHorizontal="4dp"
-        android:gravity="center"
-        android:padding="12dp"
-        android:text="30M\nWAIT"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        <!-- Header Dashboard -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="16dp">
+            
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="AI Trading Analyst"
+                    android:textColor="#FFFFFF"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Scalping M1/M5 &amp; Intraday"
+                    android:textColor="#8E9BAE"
+                    android:textSize="13sp" />
+            </LinearLayout>
 
-    <!-- Kotak 60 Menit -->
-    <TextView
-        android:id="@+id/tvTf60m"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:layout_marginStart="4dp"
-        android:gravity="center"
-        android:padding="12dp"
-        android:text="60M\nWAIT"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:textStyle="bold" />
-</LinearLayout>
+            <!-- TOMBOL GANTI API KEY / LOGOUT -->
+            <ImageButton
+                android:id="@+id/btnLogout"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@android:drawable/ic_lock_power_off"
+                android:tint="#FF3D00"
+                android:contentDescription="Ganti API Key" />
 
-<!-- Kotak Teks Hasil Analisa Lengkap -->
-<TextView
-    android:id="@+id/tvResult"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginTop="12dp"
-    android:background="#1E2229"
-    android:lineSpacingExtra="6dp"
-    android:padding="16dp"
-    android:text="Hasil sinyal akan muncul di sini..."
-    android:textColor="#E0E6ED"
-    android:textSize="15sp" />
+            <!-- Indikator Status Koneksi -->
+            <TextView
+                android:id="@+id/tvConnectionStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tidak Terhubung"
+                android:textColor="#FF3D00"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="#1E2229"
+                android:padding="8dp"/>
+        </LinearLayout>
+
+        <Spinner
+            android:id="@+id/spinnerPair"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="#1E2229"
+            android:paddingHorizontal="12dp" />
+
+        <!-- KOTAK 3 GAMBAR -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="#1E2229">
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:padding="8dp">
+                <ImageView android:id="@+id/ivChart1" android:layout_width="200dp" android:layout_height="150dp" android:layout_marginEnd="8dp" android:background="#2B313B" android:scaleType="centerInside" android:src="@android:drawable/ic_menu_gallery" />
+                <ImageView android:id="@+id/ivChart2" android:layout_width="200dp" android:layout_height="150dp" android:layout_marginEnd="8dp" android:background="#2B313B" android:scaleType="centerInside" android:src="@android:drawable/ic_menu_gallery" />
+                <ImageView android:id="@+id/ivChart3" android:layout_width="200dp" android:layout_height="150dp" android:background="#2B313B" android:scaleType="centerInside" android:src="@android:drawable/ic_menu_gallery" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <Button
+            android:id="@+id/btnPickImage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#2B313B"
+            android:text="Pilih 3 Screenshot Chart"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnAnalyze"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="#00C853"
+            android:text="ANALISA MARKET"
+            android:textColor="#000000"
+            android:textStyle="bold" />
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginTop="16dp"
+            android:visibility="gone" />
+
+        <!-- KOTAK SINYAL UTAMA (10 MENIT) -->
+        <TextView
+            android:id="@+id/tvSignalBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:padding="16dp"
+            android:text="MENUNGGU ANALISA..."
+            android:textColor="#FFFFFF"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- 3 KOTAK WAKTU (10M, 30M, 60M) -->
+        <LinearLayout
+            android:id="@+id/layoutTimeframes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:weightSum="3"
+            android:visibility="gone">
+
+            <!-- Kotak 10 Menit -->
+            <TextView
+                android:id="@+id/tvTf10m"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:gravity="center"
+                android:padding="12dp"
+                android:text="10M\nWAIT"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <!-- Kotak 30 Menit -->
+            <TextView
+                android:id="@+id/tvTf30m"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="4dp"
+                android:gravity="center"
+                android:padding="12dp"
+                android:text="30M\nWAIT"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <!-- Kotak 60 Menit -->
+            <TextView
+                android:id="@+id/tvTf60m"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:gravity="center"
+                android:padding="12dp"
+                android:text="60M\nWAIT"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Kotak Teks Hasil Analisa Lengkap -->
+        <TextView
+            android:id="@+id/tvResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="#1E2229"
+            android:lineSpacingExtra="6dp"
+            android:padding="16dp"
+            android:text="Hasil sinyal akan muncul di sini..."
+            android:textColor="#E0E6ED"
+            android:textSize="15sp" />
+
+    </LinearLayout>
+</ScrollView>
