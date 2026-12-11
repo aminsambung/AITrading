@@ -1,13 +1,19 @@
 package com.aminsambung.tradinganalyst
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.util.Log // Tambahkan untuk log error
+import android.util.Log
 import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnPickImage: Button
     private lateinit var btnAnalyze: Button
     private lateinit var progressBar: ProgressBar
+    private lateinit var tvConnectionStatus: TextView // Indikator Koneksi
     
     private lateinit var layoutHasilAnalisa: LinearLayout
     private lateinit var tvSignalAction: TextView
@@ -45,6 +52,13 @@ class MainActivity : AppCompatActivity() {
     private var bitmap2: Bitmap? = null
     private var bitmap3: Bitmap? = null
     private var imagesPickedCount = 0
+
+    // Broadcast Receiver untuk memantau perubahan jaringan
+    private val networkReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            updateNetworkStatus()
+        }
+    }
 
     private val pickImagesLauncher = registerForActivityResult(
         ActivityResultContracts.GetMultipleContents()
@@ -95,6 +109,7 @@ class MainActivity : AppCompatActivity() {
         btnPickImage = findViewById(R.id.btnPickImage)
         btnAnalyze = findViewById(R.id.btnAnalyze)
         progressBar = findViewById(R.id.progressBar)
+        tvConnectionStatus = findViewById(R.id.tvConnectionStatus) // Inisialisasi Indikator Koneksi
         
         layoutHasilAnalisa = findViewById(R.id.layoutHasilAnalisa)
         tvSignalAction = findViewById(R.id.tvSignalAction)
@@ -128,6 +143,12 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Pilih minimal 1 gambar chart terlebih dahulu!", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            
+            // Cek koneksi sebelum analisa
+            if (!isNetworkAvailable()) {
+                Toast.makeText(this, "Tidak ada koneksi internet!", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
 
             prefs.edit().putString("GEMINI_API_KEY", apiKey).apply()
             val selectedPair = spinnerPair.selectedItem.toString()
@@ -135,6 +156,46 @@ class MainActivity : AppCompatActivity() {
             
             analyzeMarket(apiKey, selectedPair, selectedModel)
         }
+        
+        // Panggil pemeriksaan status koneksi saat aplikasi pertama kali dibuka
+        updateNetworkStatus()
+    }
+
+    // Fungsi untuk mengecek status koneksi di awal
+    private fun updateNetworkStatus() {
+        if (isNetworkAvailable()) {
+            tvConnectionStatus.text = "Terhubung"
+            tvConnectionStatus.setTextColor(Color.parseColor("#00C853")) // Warna Hijau
+        } else {
+            tvConnectionStatus.text = "Terputus"
+            tvConnectionStatus.setTextColor(Color.RED) // Warna Merah
+        }
+    }
+
+    // Fungsi untuk memeriksa ketersediaan jaringan
+    private fun isNetworkAvailable(): Boolean {
+        val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val network = connectivityManager.activeNetwork ?: return false
+            val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+            return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } else {
+            val networkInfo = connectivityManager.activeNetworkInfo ?: return false
+            return networkInfo.isConnected
+        }
+    }
+
+    // Daftarkan receiver saat aplikasi dibuka
+    override fun onResume() {
+        super.onResume()
+        val filter = IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION)
+        registerReceiver(networkReceiver, filter)
+    }
+
+    // Hapus receiver saat aplikasi ditinggalkan agar tidak boros baterai
+    override fun onPause() {
+        super.onPause()
+        unregisterReceiver(networkReceiver)
     }
 
     private fun analyzeMarket(apiKey: String, pair: String, modelName: String) {
@@ -193,12 +254,10 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
 
-                // PERBAIKAN UTAMA: Hapus tanda kurung () di belakang text
                 val hasilAI = response.text ?: "ERROR: Tidak ada respons."
                 updateTableUI(hasilAI)
 
             } catch (e: Exception) {
-                // Log error untuk keperluan debug jika masih FC
                 Log.e("GeminiError", "Error saat analisa: ", e)
                 
                 layoutHasilAnalisa.visibility = View.VISIBLE
