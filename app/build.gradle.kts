@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.aminsambung.tradinganalyst"
-        minSdk = 26
+        minSdk = 26 // Dinaikkan ke 26 sesuai error sebelumnya
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
@@ -24,6 +24,19 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+
+    // BLOK PACKAGING UNTUK MENGATASI ERROR DUPLIKASI FILE
+    packaging {
+        resources {
+            excludes += "META-INF/INDEX.LIST"
+            excludes += "META-INF/DEPENDENCIES"
+            excludes += "META-INF/LICENSE"
+            excludes += "META-INF/LICENSE.txt"
+            excludes += "META-INF/NOTICE"
+            excludes += "META-INF/NOTICE.txt"
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
 
@@ -42,10 +55,10 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     
-    // LIBRARY BARU DARI GOOGLE:
+    // Library Baru Google GenAI
     implementation("com.google.genai:google-genai:0.5.0")
     
-    // TAMBAHKAN INI: Diperlukan untuk konversi gambar/JSON ke API
+    // Gson untuk mendukung library Google GenAI
     implementation("com.google.code.gson:gson:2.10.1")
     
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
