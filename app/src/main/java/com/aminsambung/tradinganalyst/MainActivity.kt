@@ -214,7 +214,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 // PERBAIKAN: response.text (tanpa kurung)
-                val hasilAI = response.text ?: "ERROR: Tidak ada respons."
+                val hasilAI = response.text() ?: "ERROR: Tidak ada respons."
                 updateTableUI(hasilAI)
 
             } catch (e: Exception) {
