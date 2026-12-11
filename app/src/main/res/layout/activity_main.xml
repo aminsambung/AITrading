@@ -38,7 +38,6 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- TOMBOL GANTI API KEY / LOGOUT -->
             <ImageButton
                 android:id="@+id/btnLogout"
                 android:layout_width="40dp"
@@ -49,7 +48,6 @@
                 android:tint="#FF3D00"
                 android:contentDescription="Ganti API Key" />
 
-            <!-- Indikator Status Koneksi -->
             <TextView
                 android:id="@+id/tvConnectionStatus"
                 android:layout_width="wrap_content"
@@ -69,7 +67,6 @@
             android:background="#1E2229"
             android:paddingHorizontal="12dp" />
 
-        <!-- KOTAK 3 GAMBAR -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -113,17 +110,33 @@
             android:layout_marginTop="16dp"
             android:visibility="gone" />
 
+        <!-- KOTAK SINYAL WARNA (DIPERBARUI DENGAN CORNERS DAN PADDING) -->
+        <TextView
+            android:id="@+id/tvSignalBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:padding="16dp"
+            android:text="MENUNGGU ANALISA..."
+            android:textColor="#FFFFFF"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:background="@drawable/bg_signal_default" 
+            android:visibility="gone" />
+
+        <!-- Kotak Teks Hasil Analisa Lengkap -->
         <TextView
             android:id="@+id/tvResult"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="12dp"
             android:background="#1E2229"
-            android:lineSpacingExtra="4dp"
+            android:lineSpacingExtra="6dp"
             android:padding="16dp"
             android:text="Hasil sinyal akan muncul di sini..."
             android:textColor="#E0E6ED"
-            android:textSize="14sp" />
+            android:textSize="15sp" />
 
     </LinearLayout>
 </ScrollView>
