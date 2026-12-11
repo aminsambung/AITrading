@@ -22,10 +22,13 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity : AppCompatActivity() {
 
+    // Deklarasi Komponen UI
     private lateinit var etApiKey: EditText
     private lateinit var spinnerPair: Spinner
     private lateinit var spinnerModel: Spinner
-    private lateinit var ivChartPreview: ImageView
+    private lateinit var ivChart1: ImageView
+    private lateinit var ivChart2: ImageView
+    private lateinit var ivChart3: ImageView
     private lateinit var btnPickImage: Button
     private lateinit var btnAnalyze: Button
     private lateinit var progressBar: ProgressBar
@@ -38,25 +41,49 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSl: TextView
     private lateinit var tvAlasan: TextView
 
-    private var selectedBitmap: Bitmap? = null
+    // Variabel untuk menyimpan 3 gambar
+    private var bitmap1: Bitmap? = null
+    private var bitmap2: Bitmap? = null
+    private var bitmap3: Bitmap? = null
+    private var imagesPickedCount = 0
 
-    private val pickImageLauncher = registerForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        uri?.let {
-            try {
-                val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, it))
-                } else {
-                    val inputStream = contentResolver.openInputStream(it)
-                    BitmapFactory.decodeStream(inputStream)
+    // Launcher untuk memilih gambar (Multiple Selection)
+    private val pickImagesLauncher = registerForActivityResult(
+        ActivityResultContracts.GetMultipleContents()
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            // Reset gambar lama
+            bitmap1 = null; bitmap2 = null; bitmap3 = null
+            ivChart1.setImageResource(android.R.drawable.ic_menu_gallery)
+            ivChart2.setImageResource(android.R.drawable.ic_menu_gallery)
+            ivChart3.setImageResource(android.R.drawable.ic_menu_gallery)
+            
+            // Batasi maksimal 3 gambar
+            val limit = if (uris.size > 3) 3 else uris.size
+            imagesPickedCount = limit
+
+            for (i in 0 until limit) {
+                try {
+                    val uri = uris[i]
+                    val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri))
+                    } else {
+                        val inputStream = contentResolver.openInputStream(uri)
+                        BitmapFactory.decodeStream(inputStream)
+                    }
+                    
+                    // Kompres gambar agar ringan
+                    val resized = resizeBitmap(bitmap, 1024)
+                    when (i) {
+                        0 -> { bitmap1 = resized; ivChart1.setImageBitmap(resized) }
+                        1 -> { bitmap2 = resized; ivChart2.setImageBitmap(resized) }
+                        2 -> { bitmap3 = resized; ivChart3.setImageBitmap(resized) }
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Gagal memuat gambar ke-${i+1}", Toast.LENGTH_SHORT).show()
                 }
-                // Kompres gambar maksimal 1024px untuk menghemat RAM & kuota
-                selectedBitmap = resizeBitmap(bitmap, 1024)
-                ivChartPreview.setImageBitmap(selectedBitmap)
-            } catch (e: Exception) {
-                Toast.makeText(this, "Gagal memuat gambar", Toast.LENGTH_SHORT).show()
             }
+            Toast.makeText(this, "$limit Gambar berhasil dimuat.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -64,10 +91,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        // Inisialisasi View
         etApiKey = findViewById(R.id.etApiKey)
         spinnerPair = findViewById(R.id.spinnerPair)
         spinnerModel = findViewById(R.id.spinnerModel)
-        ivChartPreview = findViewById(R.id.ivChartPreview)
+        ivChart1 = findViewById(R.id.ivChart1)
+        ivChart2 = findViewById(R.id.ivChart2)
+        ivChart3 = findViewById(R.id.ivChart3)
         btnPickImage = findViewById(R.id.btnPickImage)
         btnAnalyze = findViewById(R.id.btnAnalyze)
         progressBar = findViewById(R.id.progressBar)
@@ -80,6 +110,7 @@ class MainActivity : AppCompatActivity() {
         tvSl = findViewById(R.id.tvSl)
         tvAlasan = findViewById(R.id.tvAlasan)
 
+        // Load API Key tersimpan
         val prefs = getSharedPreferences("TradingPrefs", Context.MODE_PRIVATE)
         etApiKey.setText(prefs.getString("GEMINI_API_KEY", ""))
 
@@ -88,17 +119,15 @@ class MainActivity : AppCompatActivity() {
         spinnerPair.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, pairs)
 
         // Setup Spinner Model AI
-        val models = arrayOf(
-            "gemini-2.5-flash",     // Terbaru & Cepat
-            "gemini-2.0-flash",     // Alternatif Cepat
-            "gemini-2.5-pro"        // Paling Pintar
-        )
+        val models = arrayOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro")
         spinnerModel.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, models)
 
+        // Tombol Pilih Gambar (Panggil Multiple Image Picker)
         btnPickImage.setOnClickListener {
-            pickImageLauncher.launch("image/*")
+            pickImagesLauncher.launch("image/*")
         }
 
+        // Tombol Analisa
         btnAnalyze.setOnClickListener {
             val apiKey = etApiKey.text.toString().trim()
             if (apiKey.isEmpty()) {
@@ -106,62 +135,85 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            if (bitmap1 == null && bitmap2 == null && bitmap3 == null) {
+                Toast.makeText(this, "Pilih minimal 1 gambar chart terlebih dahulu!", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
             prefs.edit().putString("GEMINI_API_KEY", apiKey).apply()
             val selectedPair = spinnerPair.selectedItem.toString()
             val selectedModel = spinnerModel.selectedItem.toString()
             
-            analyzeMarket(apiKey, selectedPair, selectedModel, selectedBitmap)
+            analyzeMarket(apiKey, selectedPair, selectedModel)
         }
     }
 
-    private fun analyzeMarket(apiKey: String, pair: String, modelName: String, chartBitmap: Bitmap?) {
+    private fun analyzeMarket(apiKey: String, pair: String, modelName: String) {
         progressBar.visibility = View.VISIBLE
         layoutHasilAnalisa.visibility = View.GONE
         btnAnalyze.isEnabled = false
 
         lifecycleScope.launch {
             try {
-                // PERBAIKAN 1: Menggunakan Builder Pattern untuk Java Library
+                // Library Java: Gunakan Builder Pattern
                 val client = Client.builder().apiKey(apiKey).build()
 
+                // Prompt Multi-Timeframe
                 val promptText = """
                     Bertindaklah sebagai Profesional Trading Analyst khusus scalping & intraday.
                     Analisa pasangan mata uang: $pair.
-                    ${if (chartBitmap != null) "Gunakan gambar screenshot chart MT5 terlampir." else ""}
+                    Saya melampirkan $imagesPickedCount gambar (kemungkinan kombinasi dari Timeframe M5, M15, dan H1).
+                    
+                    Tugas Anda: Bandingkan tren di setiap gambar (Multi-Timeframe Analysis).
+                    Apakah tren di TF kecil (M5) sejalan dengan TF besar (H1)? 
+                    Berikan konfirmasi arah market yang paling kuat.
                     
                     BERIKAN OUTPUT HANYA DENGAN FORMAT SEPERTI INI:
                     BUY/SELL
-                    Tren: [Uptrend/Downtrend/Sideways]
+                    Tren: [Tulis Uptrend/Downtrend/Sideways (Sebutkan TF mana yang paling dominan)]
                     Entry: [Angka]
                     TP: [Angka]
                     SL: [Angka]
-                    Alasan: [Maksimal 2 kalimat]
+                    Alasan: [Maksimal 3 kalimat, jelaskan konfirmasi antar timeframe]
                 """.trimIndent()
 
                 val response = withContext(Dispatchers.IO) {
-                    // 1. Siapkan daftar Part (Teks + Gambar)
                     val partsList = mutableListOf<Part>()
+                    
+                    // 1. Tambahkan Teks
                     partsList.add(Part.fromText(promptText))
                     
-                    if (chartBitmap != null) {
-                        val outputStream = ByteArrayOutputStream()
-                        chartBitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
-                        val imageBytes = outputStream.toByteArray()
-                        partsList.add(Part.fromBytes(imageBytes, "image/jpeg"))
+                    // 2. Tambahkan Gambar 1 (Jika ada)
+                    bitmap1?.let {
+                        val os = ByteArrayOutputStream()
+                        it.compress(Bitmap.CompressFormat.JPEG, 80, os)
+                        partsList.add(Part.fromBytes(os.toByteArray(), "image/jpeg"))
+                    }
+                    // 3. Tambahkan Gambar 2 (Jika ada)
+                    bitmap2?.let {
+                        val os = ByteArrayOutputStream()
+                        it.compress(Bitmap.CompressFormat.JPEG, 80, os)
+                        partsList.add(Part.fromBytes(os.toByteArray(), "image/jpeg"))
+                    }
+                    // 4. Tambahkan Gambar 3 (Jika ada)
+                    bitmap3?.let {
+                        val os = ByteArrayOutputStream()
+                        it.compress(Bitmap.CompressFormat.JPEG, 80, os)
+                        partsList.add(Part.fromBytes(os.toByteArray(), "image/jpeg"))
                     }
 
-                    // 2. Buat Content menggunakan fromParts
+                    // 5. Buat Content
                     val content = Content.fromParts(*partsList.toTypedArray())
 
-                    // 3. Panggil generateContent (Positional Arguments)
+                    // 6. Panggil API (Positional Arguments)
                     client.models.generateContent(
-                        modelName, // Parameter 1: Nama Model
-                        content,   // Parameter 2: Content
-                        null       // Parameter 3: Config
+                        modelName, // Parameter 1
+                        content,   // Parameter 2
+                        null       // Parameter 3
                     )
                 }
 
-                // PERBAIKAN 2: Ambil teks tanpa tanda kurung ()
+                // PERBAIKAN: response.text (tanpa kurung)
                 val hasilAI = response.text ?: "ERROR: Tidak ada respons."
                 updateTableUI(hasilAI)
 
