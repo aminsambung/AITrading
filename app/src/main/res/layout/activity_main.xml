@@ -50,7 +50,7 @@
             android:paddingLeft="12dp"
             android:paddingRight="12dp" />
 
-        <!-- Pilihan Model AI (TAMBAHAN BARU) -->
+        <!-- Pilihan Model AI -->
         <Spinner
             android:id="@+id/spinnerModel"
             android:layout_width="match_parent"
@@ -60,15 +60,44 @@
             android:paddingLeft="12dp"
             android:paddingRight="12dp" />
 
-        <!-- Preview Screenshot MT5 -->
-        <ImageView
-            android:id="@+id/ivChartPreview"
+        <!-- Preview 3 Screenshot MT5 -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="200dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="#1E2229"
-            android:scaleType="centerInside"
-            android:src="@android:drawable/ic_menu_gallery" />
+            android:orientation="horizontal"
+            android:weightSum="3">
+
+            <ImageView
+                android:id="@+id/ivChart1"
+                android:layout_width="0dp"
+                android:layout_height="100dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="#1E2229"
+                android:scaleType="centerInside"
+                android:src="@android:drawable/ic_menu_gallery" />
+
+            <ImageView
+                android:id="@+id/ivChart2"
+                android:layout_width="0dp"
+                android:layout_height="100dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="4dp"
+                android:background="#1E2229"
+                android:scaleType="centerInside"
+                android:src="@android:drawable/ic_menu_gallery" />
+
+            <ImageView
+                android:id="@+id/ivChart3"
+                android:layout_width="0dp"
+                android:layout_height="100dp"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:background="#1E2229"
+                android:scaleType="centerInside"
+                android:src="@android:drawable/ic_menu_gallery" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnPickImage"
@@ -76,7 +105,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:backgroundTint="#2B313B"
-            android:text="Pilih Screenshot Chart MT5"
+            android:text="Pilih Screenshot Chart (Bisa Pilih 3)"
             android:textColor="#FFFFFF" />
 
         <!-- Tombol Eksekusi Analisa -->
