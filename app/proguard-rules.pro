@@ -1,21 +1,27 @@
-# Simpan library Google GenAI yang baru
+# 1. Simpan library Google GenAI yang baru
 -keep class com.google.genai.** { *; }
 -dontwarn com.google.genai.**
 
-# Simpan library Coroutines
--keep class kotlinx.coroutines.** { *; }
--dontwarn kotlinx.coroutines.**
-
-# Simpan kelas-kelas dari library Gemini AI
--keep class com.google.ai.client.generativeai.** { *; }
--dontwarn com.google.ai.client.generativeai.**
-
-# Simpan kelas Kotlin Coroutines
--keep class kotlinx.coroutines.** { *; }
--dontwarn kotlinx.coroutines.**
-
-# Simpan kelas untuk JSON serialization (jika ada)
+# 2. Simpan library Gson (Sangat Penting untuk GenAI)
+-keep class com.google.gson.** { *; }
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * implements com.google.gson.TypeAdapterFactory
+-keep class * implements com.google.gson.JsonSerializer
+-keep class * implements com.google.gson.JsonDeserializer
+-keepattributes Signature
 -keepattributes *Annotation*
--keepclassmembers class * {
+-keepclassmembers,allowobfuscation class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
+
+# 3. Simpan library AutoValue (Digunakan oleh GenAI)
+-keep class com.google.auto.value.** { *; }
+-dontwarn com.google.auto.value.**
+
+# 4. Simpan library Coroutines
+-keep class kotlinx.coroutines.** { *; }
+-dontwarn kotlinx.coroutines.**
+
+# 5. Simpan library OkHttp (Biasanya dipakai GenAI untuk koneksi)
+-dontwarn okhttp3.**
+-dontwarn okio.**
