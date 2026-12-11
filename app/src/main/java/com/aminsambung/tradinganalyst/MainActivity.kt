@@ -7,6 +7,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log // Tambahkan untuk log error
 import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,7 +23,6 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity : AppCompatActivity() {
 
-    // Deklarasi Komponen UI
     private lateinit var etApiKey: EditText
     private lateinit var spinnerPair: Spinner
     private lateinit var spinnerModel: Spinner
@@ -41,24 +41,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSl: TextView
     private lateinit var tvAlasan: TextView
 
-    // Variabel untuk menyimpan 3 gambar
     private var bitmap1: Bitmap? = null
     private var bitmap2: Bitmap? = null
     private var bitmap3: Bitmap? = null
     private var imagesPickedCount = 0
 
-    // Launcher untuk memilih gambar (Multiple Selection)
     private val pickImagesLauncher = registerForActivityResult(
         ActivityResultContracts.GetMultipleContents()
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
-            // Reset gambar lama
             bitmap1 = null; bitmap2 = null; bitmap3 = null
             ivChart1.setImageResource(android.R.drawable.ic_menu_gallery)
             ivChart2.setImageResource(android.R.drawable.ic_menu_gallery)
             ivChart3.setImageResource(android.R.drawable.ic_menu_gallery)
             
-            // Batasi maksimal 3 gambar
             val limit = if (uris.size > 3) 3 else uris.size
             imagesPickedCount = limit
 
@@ -72,7 +68,6 @@ class MainActivity : AppCompatActivity() {
                         BitmapFactory.decodeStream(inputStream)
                     }
                     
-                    // Kompres gambar agar ringan
                     val resized = resizeBitmap(bitmap, 1024)
                     when (i) {
                         0 -> { bitmap1 = resized; ivChart1.setImageBitmap(resized) }
@@ -91,7 +86,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // Inisialisasi View
         etApiKey = findViewById(R.id.etApiKey)
         spinnerPair = findViewById(R.id.spinnerPair)
         spinnerModel = findViewById(R.id.spinnerModel)
@@ -110,24 +104,19 @@ class MainActivity : AppCompatActivity() {
         tvSl = findViewById(R.id.tvSl)
         tvAlasan = findViewById(R.id.tvAlasan)
 
-        // Load API Key tersimpan
         val prefs = getSharedPreferences("TradingPrefs", Context.MODE_PRIVATE)
         etApiKey.setText(prefs.getString("GEMINI_API_KEY", ""))
 
-        // Setup Spinner Pair
         val pairs = arrayOf("EUR/USD", "GBP/USD", "XAU/USD", "USD/JPY", "Pair Lain Sesuai Chart")
         spinnerPair.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, pairs)
 
-        // Setup Spinner Model AI
         val models = arrayOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro")
         spinnerModel.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, models)
 
-        // Tombol Pilih Gambar (Panggil Multiple Image Picker)
         btnPickImage.setOnClickListener {
             pickImagesLauncher.launch("image/*")
         }
 
-        // Tombol Analisa
         btnAnalyze.setOnClickListener {
             val apiKey = etApiKey.text.toString().trim()
             if (apiKey.isEmpty()) {
@@ -155,10 +144,8 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                // Library Java: Gunakan Builder Pattern
                 val client = Client.builder().apiKey(apiKey).build()
 
-                // Prompt Multi-Timeframe
                 val promptText = """
                     Bertindaklah sebagai Profesional Trading Analyst khusus scalping & intraday.
                     Analisa pasangan mata uang: $pair.
@@ -179,45 +166,41 @@ class MainActivity : AppCompatActivity() {
 
                 val response = withContext(Dispatchers.IO) {
                     val partsList = mutableListOf<Part>()
-                    
-                    // 1. Tambahkan Teks
                     partsList.add(Part.fromText(promptText))
                     
-                    // 2. Tambahkan Gambar 1 (Jika ada)
                     bitmap1?.let {
                         val os = ByteArrayOutputStream()
                         it.compress(Bitmap.CompressFormat.JPEG, 80, os)
                         partsList.add(Part.fromBytes(os.toByteArray(), "image/jpeg"))
                     }
-                    // 3. Tambahkan Gambar 2 (Jika ada)
                     bitmap2?.let {
                         val os = ByteArrayOutputStream()
                         it.compress(Bitmap.CompressFormat.JPEG, 80, os)
                         partsList.add(Part.fromBytes(os.toByteArray(), "image/jpeg"))
                     }
-                    // 4. Tambahkan Gambar 3 (Jika ada)
                     bitmap3?.let {
                         val os = ByteArrayOutputStream()
                         it.compress(Bitmap.CompressFormat.JPEG, 80, os)
                         partsList.add(Part.fromBytes(os.toByteArray(), "image/jpeg"))
                     }
 
-                    // 5. Buat Content
                     val content = Content.fromParts(*partsList.toTypedArray())
 
-                    // 6. Panggil API (Positional Arguments)
                     client.models.generateContent(
-                        modelName, // Parameter 1
-                        content,   // Parameter 2
-                        null       // Parameter 3
+                        modelName,
+                        content,
+                        null
                     )
                 }
 
-                // PERBAIKAN: response.text (tanpa kurung)
-                val hasilAI = response.text() ?: "ERROR: Tidak ada respons."
+                // PERBAIKAN UTAMA: Hapus tanda kurung () di belakang text
+                val hasilAI = response.text ?: "ERROR: Tidak ada respons."
                 updateTableUI(hasilAI)
 
             } catch (e: Exception) {
+                // Log error untuk keperluan debug jika masih FC
+                Log.e("GeminiError", "Error saat analisa: ", e)
+                
                 layoutHasilAnalisa.visibility = View.VISIBLE
                 tvSignalAction.text = "SINYAL: ERROR"
                 layoutHasilAnalisa.setBackgroundResource(R.drawable.bg_table_sell)
