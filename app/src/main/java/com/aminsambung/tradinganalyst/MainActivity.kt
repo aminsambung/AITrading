@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
     private var imagesPickedCount = 0
 
     // GANTI DENGAN API KEY TWELVE DATA ANDA
-    private val TWELVE_DATA_API_KEY = "MASUKKAN_API_KEY_TWELVE_DATA_ANDA_DI_SINI"
+    private val TWELVE_DATA_API_KEY = "b5da550c9eca49dbb9dfc4049055d92d"
 
     private val pickImagesLauncher = registerForActivityResult(
         ActivityResultContracts.GetMultipleContents()
