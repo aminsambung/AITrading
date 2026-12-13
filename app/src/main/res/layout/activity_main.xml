@@ -62,12 +62,41 @@
                 android:padding="8dp"/>
         </LinearLayout>
 
+        <!-- Pilihan Pair -->
         <Spinner
             android:id="@+id/spinnerPair"
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:background="#1E2229"
             android:paddingHorizontal="12dp" />
+
+        <!-- TAMPILAN HARGA REAL-TIME (SINKRONISASI BROKER) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#121A25"
+            android:orientation="horizontal"
+            android:padding="12dp"
+            android:gravity="center_vertical">
+            
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Harga Saat Ini: "
+                android:textColor="#8E9BAE"
+                android:textSize="14sp" />
+                
+            <TextView
+                android:id="@+id/tvLivePrice"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Memuat..."
+                android:textColor="#00E5FF"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:fontFamily="monospace" />
+        </LinearLayout>
 
         <!-- KOTAK 3 GAMBAR -->
         <HorizontalScrollView
