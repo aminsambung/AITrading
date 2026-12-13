@@ -20,6 +20,9 @@ import com.google.ai.client.generativeai.type.content
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : AppCompatActivity() {
 
@@ -34,6 +37,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvConnectionStatus: TextView
     private lateinit var btnLogout: ImageButton
     
+    // Komponen Harga Real-time
+    private lateinit var tvLivePrice: TextView
+    
     // Komponen Kotak Waktu
     private lateinit var tvSignalBox: TextView
     private lateinit var layoutTimeframes: LinearLayout
@@ -45,6 +51,9 @@ class MainActivity : AppCompatActivity() {
     private var bitmap2: Bitmap? = null
     private var bitmap3: Bitmap? = null
     private var imagesPickedCount = 0
+
+    // GANTI DENGAN API KEY TWELVE DATA ANDA
+    private val TWELVE_DATA_API_KEY = "MASUKKAN_API_KEY_TWELVE_DATA_ANDA_DI_SINI"
 
     private val pickImagesLauncher = registerForActivityResult(
         ActivityResultContracts.GetMultipleContents()
@@ -95,6 +104,7 @@ class MainActivity : AppCompatActivity() {
         tvResult = findViewById(R.id.tvResult)
         tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
         btnLogout = findViewById(R.id.btnLogout)
+        tvLivePrice = findViewById(R.id.tvLivePrice) // Inisialisasi Harga
         
         tvSignalBox = findViewById(R.id.tvSignalBox)
         layoutTimeframes = findViewById(R.id.layoutTimeframes)
@@ -121,9 +131,21 @@ class MainActivity : AppCompatActivity() {
             finish()
         }
 
-        val pairs = arrayOf("EUR/USD (Scalping M1/M5)", "GBP/USD (Scalping M1/M5)", "XAU/USD (Gold)", "USD/JPY")
+        // Pair disesuaikan dengan format Twelve Data (tanpa embel-embel scalping)
+        val pairs = arrayOf("EUR/USD", "GBP/USD", "XAU/USD", "USD/JPY")
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, pairs)
         spinnerPair.adapter = adapter
+
+        // 1. Ambil harga saat pertama kali aplikasi dibuka
+        fetchLivePrice(pairs[0])
+
+        // 2. Ambil harga saat pair diganti
+        spinnerPair.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                fetchLivePrice(pairs[position])
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
 
         btnPickImage.setOnClickListener {
             pickImagesLauncher.launch("image/*")
@@ -141,6 +163,47 @@ class MainActivity : AppCompatActivity() {
 
             val selectedPair = spinnerPair.selectedItem.toString()
             analyzeMarket(apiKey, selectedPair)
+        }
+    }
+
+    // FUNGSI BARU: Mengambil harga dari Twelve Data
+    private fun fetchLivePrice(pair: String) {
+        tvLivePrice.text = "Memuat..."
+        tvLivePrice.setTextColor(Color.parseColor("#00E5FF"))
+        
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                // Format URL Twelve Data
+                val url = URL("https://api.twelvedata.com/price?symbol=$pair&apikey=$TWELVE_DATA_API_KEY")
+                
+                val connection = url.openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                
+                val response = connection.inputStream.bufferedReader().use { it.readText() }
+                
+                val jsonObject = JSONObject(response)
+                
+                if (jsonObject.has("price")) {
+                    val price = jsonObject.getString("price")
+                    runOnUiThread {
+                        tvLivePrice.text = "$$price"
+                        tvLivePrice.setTextColor(Color.parseColor("#00E5FF")) // Biru terang
+                    }
+                } else {
+                    val errorMsg = jsonObject.optString("message", "Gagal memuat")
+                    runOnUiThread {
+                        tvLivePrice.text = "Gagal: $errorMsg"
+                        tvLivePrice.setTextColor(Color.RED)
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    tvLivePrice.text = "Error koneksi"
+                    tvLivePrice.setTextColor(Color.RED)
+                }
+            }
         }
     }
 
@@ -224,47 +287,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Fungsi untuk mengambil teks prediksi dari jawaban AI
     private fun extractPrediction(hasilAI: String, timeframe: String): String {
         val regex = Regex("(?i)PREDIKSI $timeframe:\\s*(.*)").find(hasilAI)
         val result = regex?.groupValues?.get(1)?.trim() ?: "WAIT"
-        // Bersihkan jika AI menambahkan penjelasan di belakangnya
         return if (result.contains("BUY", ignoreCase = true)) "BUY"
                else if (result.contains("SELL", ignoreCase = true)) "SELL"
                else "WAIT"
     }
 
-    // Fungsi untuk mengatur warna kotak besar di atas
     private fun updateSignalBox(textView: TextView, signal: String) {
         when (signal) {
             "BUY" -> {
                 textView.text = "SINYAL UTAMA (10M): BUY"
                 textView.setTextColor(Color.BLACK)
-                textView.setBackgroundColor(Color.parseColor("#00C853")) // Hijau
+                textView.setBackgroundColor(Color.parseColor("#00C853"))
             }
             "SELL" -> {
                 textView.text = "SINYAL UTAMA (10M): SELL"
                 textView.setTextColor(Color.WHITE)
-                textView.setBackgroundColor(Color.parseColor("#FF3D00")) // Merah
+                textView.setBackgroundColor(Color.parseColor("#FF3D00"))
             }
             else -> {
                 textView.text = "SINYAL UTAMA (10M): WAIT"
                 textView.setTextColor(Color.WHITE)
-                textView.setBackgroundColor(Color.parseColor("#6C757D")) // Abu-abu
+                textView.setBackgroundColor(Color.parseColor("#6C757D"))
             }
         }
     }
 
-    // Fungsi untuk mengatur warna kotak kecil (10m, 30m, 60m)
     private fun setBoxColor(textView: TextView, signal: String) {
         when (signal) {
-            "BUY" -> textView.setBackgroundColor(Color.parseColor("#00C853")) // Hijau
-            "SELL" -> textView.setBackgroundColor(Color.parseColor("#FF3D00")) // Merah
-            else -> textView.setBackgroundColor(Color.parseColor("#6C757D")) // Abu-abu
+            "BUY" -> textView.setBackgroundColor(Color.parseColor("#00C853"))
+            "SELL" -> textView.setBackgroundColor(Color.parseColor("#FF3D00"))
+            else -> textView.setBackgroundColor(Color.parseColor("#6C757D"))
         }
     }
 
-    // Fungsi untuk merapikan teks AI
     private fun formatTextForDisplay(text: String): android.text.Spanned {
         var htmlText = text.replace("**", "<b>", false).replace("**", "</b>", false)
         htmlText = htmlText.replace(Regex("\\*([^*]+)\\*"), "<i>$1</i>")
