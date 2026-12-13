@@ -9,6 +9,8 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +25,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.DecimalFormat
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -36,11 +40,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvResult: TextView
     private lateinit var tvConnectionStatus: TextView
     private lateinit var btnLogout: ImageButton
-    
-    // Komponen Harga Real-time
     private lateinit var tvLivePrice: TextView
     
-    // Komponen Kotak Waktu
     private lateinit var tvSignalBox: TextView
     private lateinit var layoutTimeframes: LinearLayout
     private lateinit var tvTf10m: TextView
@@ -52,8 +53,21 @@ class MainActivity : AppCompatActivity() {
     private var bitmap3: Bitmap? = null
     private var imagesPickedCount = 0
 
+    // Variabel untuk Auto-Refresh dan menyimpan harga terakhir
+    private val handler = Handler(Looper.getMainLooper())
+    private var currentPrice = "Memuat..."
+    private var currentPair = "EUR/USD"
+    
     // GANTI DENGAN API KEY TWELVE DATA ANDA
     private val TWELVE_DATA_API_KEY = "b5da550c9eca49dbb9dfc4049055d92d"
+
+    // Runnable untuk Auto-Refresh setiap 15 detik
+    private val refreshPriceRunnable = object : Runnable {
+        override fun run() {
+            fetchLivePrice(currentPair)
+            handler.postDelayed(this, 15000) // 15.000 ms = 15 detik
+        }
+    }
 
     private val pickImagesLauncher = registerForActivityResult(
         ActivityResultContracts.GetMultipleContents()
@@ -104,7 +118,7 @@ class MainActivity : AppCompatActivity() {
         tvResult = findViewById(R.id.tvResult)
         tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
         btnLogout = findViewById(R.id.btnLogout)
-        tvLivePrice = findViewById(R.id.tvLivePrice) // Inisialisasi Harga
+        tvLivePrice = findViewById(R.id.tvLivePrice)
         
         tvSignalBox = findViewById(R.id.tvSignalBox)
         layoutTimeframes = findViewById(R.id.layoutTimeframes)
@@ -131,18 +145,17 @@ class MainActivity : AppCompatActivity() {
             finish()
         }
 
-        // Pair disesuaikan dengan format Twelve Data (tanpa embel-embel scalping)
         val pairs = arrayOf("EUR/USD", "GBP/USD", "XAU/USD", "USD/JPY")
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, pairs)
         spinnerPair.adapter = adapter
 
-        // 1. Ambil harga saat pertama kali aplikasi dibuka
-        fetchLivePrice(pairs[0])
+        currentPair = pairs[0]
+        fetchLivePrice(currentPair)
 
-        // 2. Ambil harga saat pair diganti
         spinnerPair.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                fetchLivePrice(pairs[position])
+                currentPair = pairs[position]
+                fetchLivePrice(currentPair)
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
@@ -166,45 +179,66 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // FUNGSI BARU: Mengambil harga dari Twelve Data
+    // --- FUNGSI AUTO-REFRESH HARGA ---
     private fun fetchLivePrice(pair: String) {
-        tvLivePrice.text = "Memuat..."
-        tvLivePrice.setTextColor(Color.parseColor("#00E5FF"))
+        // Jangan ubah teks jadi "Memuat..." jika sedang auto-refresh agar tidak berkedip
+        if (currentPrice == "Memuat...") {
+            tvLivePrice.text = "Memuat..."
+        }
         
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                // Format URL Twelve Data
                 val url = URL("https://api.twelvedata.com/price?symbol=$pair&apikey=$TWELVE_DATA_API_KEY")
-                
                 val connection = url.openConnection() as HttpURLConnection
                 connection.requestMethod = "GET"
                 connection.connectTimeout = 5000
                 connection.readTimeout = 5000
                 
                 val response = connection.inputStream.bufferedReader().use { it.readText() }
-                
                 val jsonObject = JSONObject(response)
                 
                 if (jsonObject.has("price")) {
-                    val price = jsonObject.getString("price")
+                    val rawPrice = jsonObject.getString("price")
+                    // Format harga agar rapi (2 angka di belakang koma)
+                    val formattedPrice = try {
+                        val df = DecimalFormat("#,##0.00")
+                        df.format(rawPrice.toDouble())
+                    } catch (e: Exception) {
+                        rawPrice
+                    }
+                    
+                    currentPrice = "$$formattedPrice"
                     runOnUiThread {
-                        tvLivePrice.text = "$$price"
-                        tvLivePrice.setTextColor(Color.parseColor("#00E5FF")) // Biru terang
+                        tvLivePrice.text = currentPrice
+                        tvLivePrice.setTextColor(Color.parseColor("#00E5FF"))
                     }
                 } else {
-                    val errorMsg = jsonObject.optString("message", "Gagal memuat")
+                    currentPrice = "Gagal"
                     runOnUiThread {
-                        tvLivePrice.text = "Gagal: $errorMsg"
+                        tvLivePrice.text = "Gagal memuat"
                         tvLivePrice.setTextColor(Color.RED)
                     }
                 }
             } catch (e: Exception) {
+                currentPrice = "Error"
                 runOnUiThread {
                     tvLivePrice.text = "Error koneksi"
                     tvLivePrice.setTextColor(Color.RED)
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Mulai Auto-Refresh saat aplikasi dibuka
+        handler.post(refreshPriceRunnable)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Hentikan Auto-Refresh saat aplikasi ditinggalkan agar hemat kuota & baterai
+        handler.removeCallbacks(refreshPriceRunnable)
     }
 
     private fun analyzeMarket(apiKey: String, pair: String) {
@@ -221,13 +255,15 @@ class MainActivity : AppCompatActivity() {
                     apiKey = apiKey
                 )
 
-                // PROMPT BARU: Meminta prediksi 3 waktu
+                // PROMPT DIPERBARUI: Memasukkan Harga Real-time ke dalam analisa AI
                 val promptText = """
                     Bertindaklah sebagai Profesional Trading Analyst khusus scalping & intraday.
                     Analisa pasangan mata uang: $pair.
+                    
+                    PENTING: Harga real-time saat ini adalah $currentPrice.
                     Saya melampirkan $imagesPickedCount gambar screenshot chart MT5.
                     
-                    Tugas Anda: Lakukan analisa prediksi multi-waktu (10 menit, 30 menit, dan 60 menit ke depan).
+                    Tugas Anda: Lakukan analisa prediksi multi-waktu (10 menit, 30 menit, dan 60 menit ke depan) berdasarkan gambar chart dan harga real-time di atas.
                     Berikan output dengan format PERSIS seperti ini:
                     
                     PREDIKSI 10 MENIT: (BUY / SELL / WAIT)
@@ -253,28 +289,22 @@ class MainActivity : AppCompatActivity() {
 
                 val hasilAI = response.text ?: "Tidak ada respons dari AI."
                 
-                // --- 1. EKSTRAK DATA PREDIKSI WAKTU ---
                 val prediksi10m = extractPrediction(hasilAI, "10 MENIT")
                 val prediksi30m = extractPrediction(hasilAI, "30 MENIT")
                 val prediksi60m = extractPrediction(hasilAI, "60 MENIT")
 
-                // --- 2. UPDATE KOTAK UTAMA (MENGIKUTI 10 MENIT) ---
                 updateSignalBox(tvSignalBox, prediksi10m)
                 
-                // --- 3. UPDATE 3 KOTAK KECIL ---
                 tvTf10m.text = HtmlCompat.fromHtml("<b>10M</b><br>$prediksi10m", HtmlCompat.FROM_HTML_MODE_LEGACY)
                 tvTf30m.text = HtmlCompat.fromHtml("<b>30M</b><br>$prediksi30m", HtmlCompat.FROM_HTML_MODE_LEGACY)
                 tvTf60m.text = HtmlCompat.fromHtml("<b>60M</b><br>$prediksi60m", HtmlCompat.FROM_HTML_MODE_LEGACY)
                 
-                // Beri warna pada kotak kecil
                 setBoxColor(tvTf10m, prediksi10m)
                 setBoxColor(tvTf30m, prediksi30m)
                 setBoxColor(tvTf60m, prediksi60m)
 
-                // --- 4. RAPIKAN TEKS LENGKAP ---
                 tvResult.text = formatTextForDisplay(hasilAI)
                 
-                // Tampilkan Kotak
                 tvSignalBox.visibility = View.VISIBLE
                 layoutTimeframes.visibility = View.VISIBLE
 
