@@ -279,36 +279,52 @@ class MainActivity : AppCompatActivity() {
                 )
 
                 val promptText = """
-                    Bertindaklah sebagai Profesional Trading Analyst khusus scalping & intraday.
-                    Analisa pasangan: $pair.
+                   ROLE:
+                   Kamu analis teknikal scalping/intraday yang disiplin. Prioritasmu melindungi modal, bukan memaksa sinyal. WAIT adalah jawaban yang sah dan sering benar.
 
-                    Harga real-time saat ini: $priceText (gunakan angka ini persis, jangan dibulatkan).
-                    Saya melampirkan $imagesPickedCount screenshot chart MT5. Baca timeframe tiap gambar dari chart.
+                   DATA:
+                   - Pair: $pair
+                   - Harga real-time: $priceText (pakai angka ini persis)
+                   - 1 pip = $pip
+                   - Jumlah screenshot: $imagesPickedCount (chart MT5; baca timeframe dari pojok chart)
 
-                    Tugas: prediksi arah 10 menit, 30 menit, dan 60 menit ke depan.
+                   LANGKAH ANALISA (kerjakan berurutan):
+                   1. Identifikasi timeframe tiap gambar. Jika tidak ada M1/M5, tulis "Chart eksekusi: tidak ada".
+                   2. Tren mayor (H1/M30): arah, swing high/low terakhir.
+                   3. Tren minor (M5/M1): arah, momentum candle, apakah ada pola reversal (pin bar, engulfing, rejection).
+                   4. Level kunci: support/resistance terdekat dari harga live, dan jaraknya dalam pip.
+                   5. Cek kelelahan gerak: apakah harga sudah jauh dari level terakhir sehingga rawan pantulan/koreksi?
+                   6. Cek konflik: jika tren mayor dan minor berlawanan, jawab WAIT untuk 10 menit.
+                   7. Baru tentukan sinyal.
 
-                    ATURAN WAJIB:
-                    - HARGA ENTRY harus dekat harga real-time (selisih maksimal 3 pip).
-                    - Ukuran 1 pip untuk $pair = $pip.
-                    - Scalping: TP sekitar 5-15 pip dan SL sekitar 5-10 pip (emas boleh lebih lebar). Rasio reward:risk minimal 1:1.5.
-                    - Untuk BUY: TP di atas entry dan SL di bawah entry. Untuk SELL: kebalikannya.
-                    - Tiga prediksi boleh berbeda karena horizon waktunya berbeda.
-                    - Jika sinyal tidak jelas, jawab WAIT. Lebih baik WAIT daripada memaksa sinyal.
-                    - Jika tidak ada chart M1/M5, sebutkan bahwa prediksi 10 menit kurang akurat.
-                    - Tulis semua harga dengan desimal penuh, tanpa simbol mata uang.
+                   ATURAN KETAT:
+                   - Entry maksimal 3 pip dari harga real-time.
+                   - Scalping: TP 5-15 pip, SL 5-10 pip (XAU/USD boleh lebih lebar). Reward:risk minimal 1:1.5.
+                   - SL diletakkan di balik swing/level terdekat, bukan angka acak.
+                   - BUY: TP di atas entry, SL di bawah. SELL: kebalikannya.
+                   - Tiga horizon boleh berbeda. Jangan menyalin jawaban yang sama kalau alasannya berbeda.
+                   - Jangan mengarang level yang tidak terlihat di chart. Jika harga di sumbu chart tidak terbaca, sebutkan.
+                   - Jika data kurang (tidak ada chart eksekusi, chart buram, sinyal bertabrakan), jawab WAIT.
 
-                    Berikan output dengan format PERSIS seperti ini (tanpa tanda bintang/markdown):
+                   FORMAT OUTPUT (PERSIS, tanpa markdown, tanpa tanda bintang):
 
-                    PREDIKSI 10 MENIT: (BUY / SELL / WAIT)
-                    PREDIKSI 30 MENIT: (BUY / SELL / WAIT)
-                    PREDIKSI 60 MENIT: (BUY / SELL / WAIT)
+                   PREDIKSI 10 MENIT: (BUY / SELL / WAIT)
+                   PREDIKSI 30 MENIT: (BUY / SELL / WAIT)
+                   PREDIKSI 60 MENIT: (BUY / SELL / WAIT)
 
-                    STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
-                    HARGA ENTRY: (angka)
-                    TAKE PROFIT (TP): (angka)
-                    STOP LOSS (SL): (angka)
-                    ALASAN TEKNIKAL: (maksimal 3 poin padat)
-                """.trimIndent()
+                   KEYAKINAN: (angka 1-10, jujur; 5 ke bawah berarti lemah)
+                   STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
+                   HARGA ENTRY: (angka)
+                   TAKE PROFIT (TP): (angka)
+                   STOP LOSS (SL): (angka)
+                   
+                   RASIO R:R: (contoh 1:1.5)
+                   SUPPORT TERDEKAT: (angka)
+                   RESISTANCE TERDEKAT: (angka)
+                   RISIKO UTAMA: (satu kalimat: apa yang bisa membatalkan skenario ini)
+                   INVALIDASI: (kondisi harga yang membuat sinyal gugur)
+                   ALASAN TEKNIKAL: (maksimal 3 poin padat)
+                   """.trimIndent()
 
                 val response = withContext(Dispatchers.IO) {
                     val inputContent = content {
