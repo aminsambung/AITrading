@@ -1,3 +1,5 @@
+package com.aminsambung.tradinganalyst
+
 import android.content.Context
 import androidx.work.*
 import java.util.concurrent.TimeUnit
