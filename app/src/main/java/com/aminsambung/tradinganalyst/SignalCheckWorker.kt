@@ -62,11 +62,14 @@ class SignalCheckWorker(context: Context, params: WorkerParameters) : Worker(con
         try {
             val url = URL("https://api.twelvedata.com/price?symbol=$pair&apikey=$key")
             val conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000; readTimeout = 8000
+                connectTimeout = 8000
+                readTimeout = 8000
             }
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             if (json.has("price")) json.getString("price").toDouble() else null
-        } catch (e: Exception) { null }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private suspend fun loadCandles(pair: String, key: String): String? = withContext(Dispatchers.IO) {
@@ -76,7 +79,8 @@ class SignalCheckWorker(context: Context, params: WorkerParameters) : Worker(con
             for (iv in tfs) {
                 val url = URL("https://api.twelvedata.com/time_series?symbol=$pair&interval=$iv&outputsize=60&timezone=UTC&apikey=$key")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8000; readTimeout = 8000
+                    connectTimeout = 8000
+                    readTimeout = 8000
                 }
                 val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                 if (!json.has("values")) continue
@@ -88,7 +92,9 @@ class SignalCheckWorker(context: Context, params: WorkerParameters) : Worker(con
                 sb.append("\n[$iv]\n").append(list.joinToString("\n"))
             }
             if (sb.isEmpty()) null else sb.toString()
-        } catch (e: Exception) { null }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private suspend fun runGemini(apiKey: String, pair: String, price: Double, market: String): Pair<String, Int>? = withContext(Dispatchers.IO) {
