@@ -21,13 +21,20 @@ import androidx.lifecycle.lifecycleScope
 import com.google.ai.client.generativeai.GenerativeModel
 import com.google.ai.client.generativeai.type.content
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
@@ -56,20 +63,48 @@ class MainActivity : AppCompatActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    // Harga terakhir: teks (untuk tampilan & prompt) dan angka (untuk validasi)
     @Volatile private var currentPrice = "Memuat..."
     @Volatile private var currentPriceValue: Double? = null
     @Volatile private var currentPair = "EUR/USD"
+    @Volatile private var priceRequestId = 0
 
-    // Key dibaca dari BuildConfig (diisi dari local.properties), BUKAN ditulis di kode
     private val twelveDataApiKey = BuildConfig.TWELVE_DATA_API_KEY
+
+    // Model Gemini yang sudah terbukti jalan di lingkungan Anda
+    private val GEMINI_MODEL = "gemini-3.5-flash-lite"
 
     private val refreshPriceRunnable = object : Runnable {
         override fun run() {
             fetchLivePrice(currentPair)
-            handler.postDelayed(this, 15000)
+            handler.postDelayed(this, 30_000L)
         }
     }
+
+    // Cache candle per pair
+    private data class CacheEntry(val data: MarketData, val timestamp: Long)
+    private var marketCache: Pair<String, CacheEntry>? = null
+    private val CACHE_TTL_MS = 60_000L
+
+    private data class Candle(val time: String, val o: Double, val h: Double, val l: Double, val c: Double)
+
+    private data class MarketData(
+        val text: String,
+        val ruleSignal: String,
+        val ruleScore: Int,
+        val staleMinutes: Long?,
+        val atrM5: Double
+    )
+
+    // Hasil parsing sinyal dari AI
+    private data class SignalResult(
+        val signal: String,      // "BUY" atau "SELL"
+        val confidence: Int,     // 1..100
+        val category: String,    // "LEMAH", "SEDANG", "KUAT"
+        val entry: Double?,
+        val tp: Double?,
+        val sl: Double?,
+        val timeframe: String
+    )
 
     private val pickImagesLauncher = registerForActivityResult(
         ActivityResultContracts.GetMultipleContents()
@@ -88,7 +123,6 @@ class MainActivity : AppCompatActivity() {
                     val uri = uris[i]
                     val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                         ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, _, _ ->
-                            // Software bitmap agar aman di-resize dan dikirim ke AI
                             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                         }
                     } else {
@@ -104,7 +138,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, "Gagal memuat gambar ke-${i + 1}", Toast.LENGTH_SHORT).show()
                 }
             }
-            Toast.makeText(this, "$limit gambar berhasil dimuat.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "$limit gambar tambahan dimuat.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -129,6 +163,8 @@ class MainActivity : AppCompatActivity() {
         tvTf10m = findViewById(R.id.tvTf10m)
         tvTf30m = findViewById(R.id.tvTf30m)
         tvTf60m = findViewById(R.id.tvTf60m)
+
+        btnPickImage.text = "Tambah Screenshot (Opsional)"
 
         val prefs = getSharedPreferences("TradingPrefs", Context.MODE_PRIVATE)
         val apiKey = prefs.getString("GEMINI_API_KEY", "")
@@ -155,11 +191,12 @@ class MainActivity : AppCompatActivity() {
         spinnerPair.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 currentPair = pairs[position]
-                // Reset supaya harga pair lama tidak ikut terkirim ke prompt
                 currentPrice = "Memuat..."
                 currentPriceValue = null
+                marketCache = null // reset cache saat ganti pair
                 tvLivePrice.text = "Memuat..."
                 tvLivePrice.setTextColor(Color.parseColor("#00E5FF"))
+                btnAnalyze.isEnabled = false
                 fetchLivePrice(currentPair)
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -172,16 +209,17 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "API Key tidak ditemukan. Silakan login ulang.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            if (bitmap1 == null && bitmap2 == null && bitmap3 == null) {
-                Toast.makeText(this, "Pilih minimal 1 gambar chart!", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
             if (currentPriceValue == null) {
                 Toast.makeText(this, "Harga live belum termuat. Tunggu sebentar.", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            analyzeMarket(apiKey, spinnerPair.selectedItem.toString())
+            analyzeMarket(apiKey, currentPair)
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        handler.removeCallbacks(refreshPriceRunnable)
     }
 
     // ---------- Helper per pair ----------
@@ -201,42 +239,50 @@ class MainActivity : AppCompatActivity() {
     // ---------- Harga live ----------
 
     private fun fetchLivePrice(pair: String) {
+        val reqId = ++priceRequestId
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val url = URL("https://api.twelvedata.com/price?symbol=$pair&apikey=$twelveDataApiKey")
-                val connection = url.openConnection() as HttpURLConnection
-                connection.requestMethod = "GET"
-                connection.connectTimeout = 5000
-                connection.readTimeout = 5000
+                val connection = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                }
 
                 val response = connection.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(response)
 
-                // Abaikan hasil jika pair sudah diganti saat request berjalan
-                if (pair != currentPair) return@launch
+                if (reqId != priceRequestId) return@launch
 
                 if (json.has("price")) {
                     val price = json.getString("price").toDouble()
-                    // Locale.US: titik desimal, bukan koma. Tanpa simbol $.
                     val formatted = String.format(Locale.US, "%.${decimalsFor(pair)}f", price)
                     currentPrice = formatted
                     currentPriceValue = price
                     runOnUiThread {
-                        tvLivePrice.text = formatted
-                        tvLivePrice.setTextColor(Color.parseColor("#00E5FF"))
+                        if (reqId == priceRequestId) {
+                            tvLivePrice.text = formatted
+                            tvLivePrice.setTextColor(Color.parseColor("#00E5FF"))
+                            btnAnalyze.isEnabled = true
+                        }
                     }
                 } else {
                     currentPriceValue = null
                     runOnUiThread {
-                        tvLivePrice.text = "Gagal memuat"
-                        tvLivePrice.setTextColor(Color.RED)
+                        if (reqId == priceRequestId) {
+                            tvLivePrice.text = "Gagal memuat"
+                            tvLivePrice.setTextColor(Color.RED)
+                            btnAnalyze.isEnabled = false
+                        }
                     }
                 }
             } catch (e: Exception) {
+                if (reqId != priceRequestId) return@launch
                 currentPriceValue = null
                 runOnUiThread {
                     tvLivePrice.text = "Error koneksi"
                     tvLivePrice.setTextColor(Color.RED)
+                    btnAnalyze.isEnabled = false
                 }
             }
         }
@@ -244,12 +290,167 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        handler.post(refreshPriceRunnable)
+        if (twelveDataApiKey.isNotBlank()) {
+            handler.post(refreshPriceRunnable)
+        }
     }
 
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(refreshPriceRunnable)
+    }
+
+    // ---------- Data candle & indikator ----------
+
+    private fun fetchCandles(pair: String, interval: String, size: Int): List<Candle> {
+        var lastError: Exception? = null
+        repeat(2) { attempt ->
+            try {
+                val url = URL(
+                    "https://api.twelvedata.com/time_series?symbol=$pair&interval=$interval" +
+                        "&outputsize=$size&timezone=UTC&apikey=$twelveDataApiKey"
+                )
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                }
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                if (json.has("code") && json.optInt("code") == 429) {
+                    throw Exception("Rate limit Twelve Data ($interval). Coba lagi nanti.")
+                }
+                if (!json.has("values")) {
+                    throw Exception(json.optString("message", "Data candle kosong ($interval)"))
+                }
+                val arr = json.getJSONArray("values")
+                val list = (0 until arr.length()).map {
+                    val v = arr.getJSONObject(it)
+                    Candle(
+                        v.getString("datetime"),
+                        v.getString("open").toDouble(),
+                        v.getString("high").toDouble(),
+                        v.getString("low").toDouble(),
+                        v.getString("close").toDouble()
+                    )
+                }.reversed()
+                if (list.size < 60) throw Exception("Data candle $interval kurang (${list.size})")
+                return list
+            } catch (e: Exception) {
+                lastError = e
+                if (attempt == 0) Thread.sleep(500)
+            }
+        }
+        throw lastError ?: Exception("Gagal fetch candle $interval")
+    }
+
+    private fun ema(v: List<Double>, p: Int): Double {
+        val k = 2.0 / (p + 1)
+        var e = v.take(p).average()
+        for (i in p until v.size) e = v[i] * k + e * (1 - k)
+        return e
+    }
+
+    private fun rsi(c: List<Double>, p: Int = 14): Double {
+        if (c.size < p + 1) return 50.0
+        var g = 0.0
+        var l = 0.0
+        for (i in 1..p) {
+            val d = c[i] - c[i - 1]
+            if (d > 0) g += d else l -= d
+        }
+        var ag = g / p
+        var al = l / p
+        for (i in p + 1 until c.size) {
+            val d = c[i] - c[i - 1]
+            ag = (ag * (p - 1) + maxOf(d, 0.0)) / p
+            al = (al * (p - 1) + maxOf(-d, 0.0)) / p
+        }
+        return if (al <= 1e-12) 100.0 else 100.0 - 100.0 / (1.0 + ag / al)
+    }
+
+    private fun atr(cs: List<Candle>, p: Int = 14): Double {
+        val tr = (1 until cs.size).map { i ->
+            val pc = cs[i - 1].c
+            maxOf(cs[i].h - cs[i].l, abs(cs[i].h - pc), abs(cs[i].l - pc))
+        }
+        var a = tr.take(p).average()
+        for (i in p until tr.size) a = (a * (p - 1) + tr[i]) / p
+        return a
+    }
+
+    private fun ruleScore(cs: List<Candle>): Int {
+        val closes = cs.map { it.c }
+        var s = if (ema(closes, 20) > ema(closes, 50)) 1 else -1
+        val r = rsi(closes)
+        if (r > 55) s += 1 else if (r < 45) s -= 1
+        return s
+    }
+
+    private fun summarize(label: String, cs: List<Candle>, pair: String): String {
+        val d = decimalsFor(pair)
+        val pip = pipSizeFor(pair)
+        fun f(x: Double) = String.format(Locale.US, "%.${d}f", x)
+        val closes = cs.map { it.c }
+        val last20 = cs.takeLast(20)
+        val recent = cs.takeLast(10).joinToString("\n") {
+            "${it.time.takeLast(8).take(5)} O${f(it.o)} H${f(it.h)} L${f(it.l)} C${f(it.c)}"
+        }
+        val rsiText = String.format(Locale.US, "%.1f", rsi(closes))
+        val atrText = String.format(Locale.US, "%.1f", atr(cs) / pip)
+        return """
+            [$label]
+            Close terakhir: ${f(closes.last())}
+            EMA20: ${f(ema(closes, 20))} | EMA50: ${f(ema(closes, 50))}
+            RSI14: $rsiText
+            ATR14: $atrText pip
+            High 20 candle: ${f(last20.maxOf { it.h })} | Low 20 candle: ${f(last20.minOf { it.l })}
+            10 candle terakhir (lama ke baru, jam UTC):
+            $recent
+        """.trimIndent()
+    }
+
+    private fun minutesSince(datetimeUtc: String): Long? {
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+            sdf.timeZone = TimeZone.getTimeZone("UTC")
+            val t = sdf.parse(datetimeUtc)?.time ?: return null
+            (System.currentTimeMillis() - t) / 60000
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private suspend fun loadMarketData(pair: String): MarketData = coroutineScope {
+        val tfs = listOf("M5" to "5min", "M15" to "15min", "H1" to "1h")
+        val results = tfs.map { (label, iv) ->
+            async(Dispatchers.IO) {
+                try {
+                    label to fetchCandles(pair, iv, 100)
+                } catch (e: Exception) {
+                    throw Exception("Gagal ambil $label: ${e.localizedMessage}")
+                }
+            }
+        }.awaitAll()
+
+        val text = results.joinToString("\n\n") { (label, cs) -> summarize(label, cs, pair) }
+        val score = results.sumOf { (_, cs) -> ruleScore(cs) }
+        val signal = when {
+            score >= 3 -> "BUY"
+            score <= -3 -> "SELL"
+            else -> "WAIT"
+        }
+        val m5 = results.first().second
+        MarketData(text, signal, score, minutesSince(m5.last().time), atr(m5))
+    }
+
+    private suspend fun loadMarketDataCached(pair: String): MarketData {
+        val cached = marketCache
+        if (cached != null && cached.first == pair &&
+            System.currentTimeMillis() - cached.second.timestamp < CACHE_TTL_MS) {
+            return cached.second.data
+        }
+        val data = loadMarketData(pair)
+        marketCache = pair to CacheEntry(data, System.currentTimeMillis())
+        return data
     }
 
     // ---------- Analisa ----------
@@ -259,9 +460,8 @@ class MainActivity : AppCompatActivity() {
         btnAnalyze.isEnabled = false
         tvSignalBox.visibility = View.GONE
         layoutTimeframes.visibility = View.GONE
-        tvResult.text = "Sedang menganalisa $imagesPickedCount gambar chart $pair..."
+        tvResult.text = "Mengambil data candle $pair..."
 
-        // Ambil harga sekali di awal agar konsisten antara prompt dan validasi
         val priceText = currentPrice
         val priceValue = currentPriceValue ?: run {
             progressBar.visibility = View.GONE
@@ -273,49 +473,82 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
+                val market = loadMarketDataCached(pair)
+
+                val stale = market.staleMinutes
+                if (stale != null && stale > 30) {
+                    val dayOfWeek = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+                    val isWeekend = dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY
+                    tvResult.text = if (isWeekend) {
+                        "Pasar forex tutup (weekend). Candle terakhir $stale menit lalu. " +
+                            "Analisa dibatalkan untuk menghemat kuota AI."
+                    } else {
+                        "Candle terakhir berumur $stale menit. Data mungkin tertunda " +
+                            "(pasar tutup atau API delay). Analisa dibatalkan."
+                    }
+                    return@launch
+                }
+
+                tvResult.text = "Data siap. Gemini sedang menganalisa $pair..."
+
                 val generativeModel = GenerativeModel(
-                    modelName = "gemini-3.5-flash-lite",
+                    modelName = GEMINI_MODEL,
                     apiKey = apiKey
                 )
 
+                val extraImages = if (imagesPickedCount > 0)
+                    "- Screenshot chart tambahan: $imagesPickedCount (opsional; utamakan data angka di bawah jika bertentangan)"
+                else
+                    "- Tidak ada screenshot; gunakan data angka di bawah sepenuhnya"
+
                 val promptText = """
-                        ROLE:
-                        Kamu analis teknikal scalping/intraday yang disiplin, tapi tetap berani mengambil peluang terbaik berdasarkan data yang ada. Prioritasmu adalah menemukan setup dengan probabilitas tertinggi.
+                    ROLE:
+                    Kamu analis teknikal scalping/intraday yang disiplin, tapi tetap berani mengambil peluang terbaik berdasarkan data yang ada. Prioritasmu adalah menemukan setup dengan probabilitas tertinggi.
 
-                        DATA:
-                        - Pair: $pair
-                        - Harga real-time: $currentPrice (gunakan angka ini sebagai acuan)
-                        - Jumlah screenshot: $imagesPickedCount (chart MT5; baca timeframe dari pojok chart)
-    
-                        LANGKAH ANALISA:
-                        1. Identifikasi timeframe tiap gambar.
-                        2. Tren mayor (H1/M30): arah dan struktur.
-                        3. Tren minor (M5/M1): momentum dan pola.
-                        4. Level kunci: support/resistance terdekat dari harga live.
-                        5. Tentukan sinyal dengan horizon 10m, 30m, 60m.
+                    DATA:
+                    - Pair: $pair
+                    - Harga real-time: $priceText (gunakan angka ini sebagai acuan)
+                    - 1 pip = $pip
+                    $extraImages
 
-                        ATURAN:
-                        - Jangan mengarang level yang tidak terlihat. Jika benar-benar tidak ada data yang cukup, baru jawab WAIT.
-                        - Berikan sinyal BUY/SELL jika ada kecenderungan tren yang jelas, meskipun kecil.
-                        - TP dan SL harus realistis berdasarkan struktur chart (bukan angka acak).
-                        - Tiga horizon boleh berbeda sinyal sesuai momentum masing-masing timeframe.
-                        - Jangan terlalu konservatif; cari setup terbaik.
+                    DATA CANDLE & INDIKATOR (Twelve Data, jam UTC):
+                    ${market.text}
 
-                        FORMAT OUTPUT (PERSIS, tanpa markdown, tanpa tanda bintang):
+                    LANGKAH ANALISA:
+                    1. Tren mayor (H1 dan M15): arah EMA20 vs EMA50, posisi harga terhadap EMA, struktur high/low.
+                    2. Tren minor (M5): momentum, RSI, pola 10 candle terakhir.
+                    3. Level kunci: gunakan High/Low 20 candle sebagai support/resistance terdekat.
+                    4. Ukur volatilitas dari ATR M5 untuk menentukan jarak TP dan SL yang realistis.
+                    5. Tentukan sinyal dengan horizon 10m, 30m, 60m.
 
-                        PREDIKSI 10 MENIT: (BUY / SELL / WAIT)
-                        PREDIKSI 30 MENIT: (BUY / SELL / WAIT)
-                        PREDIKSI 60 MENIT: (BUY / SELL / WAIT)
+                    ATURAN WAJIB:
+                    - HANYA BOLEH BUY atau SELL. TIDAK BOLEH WAIT. Jika data campur aduk, pilih arah yang paling mungkin dan turunkan PROBABILITAS mendekati 50.
+                    - Hanya gunakan angka yang ada di data. Jangan mengarang level.
+                    - PROBABILITAS = angka 1-100 yang menunjukkan seberapa yakin arah itu benar.
+                      * 1-34 = sinyal LEMAH (tebakan/ragu)
+                      * 35-69 = sinyal SEDANG (cukup yakin)
+                      * 70-100 = sinyal KUAT (setup jelas)
+                      Jujur, jangan menggelembungkan angka.
+                    - HARGA ENTRY maksimal 3 pip dari harga real-time.
+                    - SL kira-kira 0.8x sampai 1.5x ATR M5, TP kira-kira 1.2x sampai 2.5x ATR M5, reward:risk minimal 1:1.2.
+                    - BUY: TP di atas entry dan SL di bawah. SELL: kebalikannya.
+                    - Tiga horizon boleh berbeda sinyal sesuai momentum masing-masing.
 
-                        KEYAKINAN: (angka 1-10)
-                        STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
-                        HARGA ENTRY: (angka)
-                        TAKE PROFIT (TP): (angka)
-                        STOP LOSS (SL): (angka)
-                        SUPPORT TERDEKAT: (angka)
-                        RESISTANCE TERDEKAT: (angka)
-                        ALASAN TEKNIKAL: (maksimal 3 poin padat)
-                        """.trimIndent()
+                    FORMAT OUTPUT (PERSIS, tanpa markdown, tanpa tanda bintang):
+
+                    PREDIKSI 10 MENIT: (BUY / SELL) - (angka 1-100)%
+                    PREDIKSI 30 MENIT: (BUY / SELL) - (angka 1-100)%
+                    PREDIKSI 60 MENIT: (BUY / SELL) - (angka 1-100)%
+
+                    KEYAKINAN: (angka 1-10)
+                    STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
+                    HARGA ENTRY: (angka)
+                    TAKE PROFIT (TP): (angka)
+                    STOP LOSS (SL): (angka)
+                    SUPPORT TERDEKAT: (angka)
+                    RESISTANCE TERDEKAT: (angka)
+                    ALASAN TEKNIKAL: (maksimal 3 poin padat)
+                """.trimIndent()
 
                 val response = withContext(Dispatchers.IO) {
                     val inputContent = content {
@@ -328,35 +561,40 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val hasilAI = response.text ?: "Tidak ada respons dari AI."
-                val clean = hasilAI.replace("*", "") // buang markdown agar regex stabil
+                val clean = hasilAI.replace("*", "")
 
-                var prediksi10m = extractPrediction(clean, "10 MENIT")
-                val prediksi30m = extractPrediction(clean, "30 MENIT")
-                val prediksi60m = extractPrediction(clean, "60 MENIT")
+                // Parse sinyal + persentase untuk tiap timeframe
+                val sig10 = parseSignal(clean, "10 MENIT")
+                val sig30 = parseSignal(clean, "30 MENIT")
+                val sig60 = parseSignal(clean, "60 MENIT")
 
-                // Validasi entry/TP/SL di sisi aplikasi
-                val warnings = validateTrade(clean, prediksi10m, priceValue, pip, pair)
-                if (warnings.isNotEmpty() && prediksi10m != "WAIT") {
-                    prediksi10m = "WAIT" // sinyal tidak lolos validasi -> jangan dipakai
-                }
+                // Validasi trade untuk sinyal 10M (sinyal utama)
+                val warnings = validateTrade(clean, sig10.signal, priceValue, pip, pair)
 
-                updateSignalBox(tvSignalBox, prediksi10m)
+                // Update UI
+                updateSignalBox(tvSignalBox, sig10.signal, sig10.confidence, sig10.category)
+                updateTfBox(tvTf10m, "10M", sig10)
+                updateTfBox(tvTf30m, "30M", sig30)
+                updateTfBox(tvTf60m, "60M", sig60)
 
-                tvTf10m.text = HtmlCompat.fromHtml("<b>10M</b><br>$prediksi10m", HtmlCompat.FROM_HTML_MODE_LEGACY)
-                tvTf30m.text = HtmlCompat.fromHtml("<b>30M</b><br>$prediksi30m", HtmlCompat.FROM_HTML_MODE_LEGACY)
-                tvTf60m.text = HtmlCompat.fromHtml("<b>60M</b><br>$prediksi60m", HtmlCompat.FROM_HTML_MODE_LEGACY)
+                val agreement = if (sig10.signal == market.ruleSignal) "sejalan dengan Gemini"
+                else "berbeda dengan Gemini (${sig10.signal})"
 
-                setBoxColor(tvTf10m, prediksi10m)
-                setBoxColor(tvTf30m, prediksi30m)
-                setBoxColor(tvTf60m, prediksi60m)
+                val ruleHtml = "<br><br><b>PEMBANDING ATURAN (EMA+RSI, M5/M15/H1):</b> " +
+                    "${market.ruleSignal}, skor ${market.ruleScore} dari -6 sampai +6, $agreement."
 
                 val warningHtml = if (warnings.isNotEmpty()) {
-                    "<br><br><b>⚠ VALIDASI GAGAL (sinyal 10M diubah ke WAIT):</b><br>" +
+                    "<br><br><b>⚠ CATATAN VALIDASI:</b><br>" +
                         warnings.joinToString("<br>") { "• $it" }
                 } else ""
 
+                val percentHtml = "<br><br><b>RINGKASAN SINYAL:</b><br>" +
+                    "• 10M: ${sig10.signal} ${sig10.confidence}% (${sig10.category})<br>" +
+                    "• 30M: ${sig30.signal} ${sig30.confidence}% (${sig30.category})<br>" +
+                    "• 60M: ${sig60.signal} ${sig60.confidence}% (${sig60.category})"
+
                 tvResult.text = HtmlCompat.fromHtml(
-                    formatTextToHtml(clean) + warningHtml,
+                    formatTextToHtml(clean) + percentHtml + ruleHtml + warningHtml,
                     HtmlCompat.FROM_HTML_MODE_LEGACY
                 )
 
@@ -372,16 +610,57 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------- Parsing & validasi ----------
+    // ---------- Parsing sinyal + persentase ----------
 
-    private fun extractPrediction(text: String, timeframe: String): String {
-        val match = Regex("(?i)PREDIKSI\\s+$timeframe\\s*:\\s*(.*)").find(text)
-        val result = match?.groupValues?.get(1)?.trim() ?: return "WAIT"
-        return when {
-            result.contains("BUY", ignoreCase = true) -> "BUY"
-            result.contains("SELL", ignoreCase = true) -> "SELL"
-            else -> "WAIT"
+    /**
+     * Parse baris seperti:
+     *   PREDIKSI 10 MENIT: BUY - 65%
+     *   PREDIKSI 10 MENIT: SELL 72%
+     *   PREDIKSI 10 MENIT: BUY 45 %
+     *   PREDIKSI 10 MENIT: BUY  (tanpa persen) -> default 50%
+     * Hasil selalu BUY atau SELL (tidak pernah WAIT).
+     */
+    private fun parseSignal(text: String, timeframe: String): SignalResult {
+        val tfPattern = timeframe.replace(" ", "\\s+")
+        val regex = Regex("(?i)PREDIKSI\\s+$tfPattern\\s*:\\s*([^\\n]+)")
+        val line = regex.find(text)?.groupValues?.get(1)?.trim() ?: ""
+
+        // Tentukan arah
+        val upper = line.uppercase(Locale.US)
+        val signal = when {
+            upper.contains("SELL") -> "SELL"
+            upper.contains("BUY") -> "BUY"
+            else -> {
+                // Fallback: coba baca kata pertama
+                when {
+                    upper.startsWith("S") -> "SELL"
+                    else -> "BUY"
+                }
+            }
         }
+
+        // Tentukan persentase: cari angka 1-100 di baris
+        val percentMatch = Regex("(\\d{1,3})\\s*%").find(line)
+        var confidence = percentMatch?.groupValues?.get(1)?.toIntOrNull() ?: 50
+
+        // Kalau tidak ada %, coba angka polos setelah BUY/SELL
+        if (percentMatch == null) {
+            val numMatch = Regex("(?:BUY|SELL)\\s*[-:]?\\s*(\\d{1,3})").find(line)
+            confidence = numMatch?.groupValues?.get(1)?.toIntOrNull() ?: 50
+        }
+
+        confidence = confidence.coerceIn(1, 100)
+        val category = when {
+            confidence >= 70 -> "KUAT"
+            confidence >= 35 -> "SEDANG"
+            else -> "LEMAH"
+        }
+
+        val entry = extractNumber(text, "HARGA ENTRY")
+        val tp = extractNumber(text, "TAKE PROFIT")
+        val sl = extractNumber(text, "STOP LOSS")
+
+        return SignalResult(signal, confidence, category, entry, tp, sl, timeframe)
     }
 
     private fun extractNumber(text: String, label: String): Double? {
@@ -389,7 +668,6 @@ class MainActivity : AppCompatActivity() {
         return match.groupValues[1].replace(',', '.').toDoubleOrNull()
     }
 
-    /** Mengembalikan daftar masalah. Kosong = sinyal lolos validasi. */
     private fun validateTrade(
         text: String,
         signal: String,
@@ -397,8 +675,6 @@ class MainActivity : AppCompatActivity() {
         pip: Double,
         pair: String
     ): List<String> {
-        if (signal == "WAIT") return emptyList()
-
         val entry = extractNumber(text, "HARGA ENTRY")
         val tp = extractNumber(text, "TAKE PROFIT")
         val sl = extractNumber(text, "STOP LOSS")
@@ -439,36 +715,36 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- UI helper ----------
 
-    private fun updateSignalBox(textView: TextView, signal: String) {
-        when (signal) {
-            "BUY" -> {
-                textView.text = "SINYAL UTAMA (10M): BUY"
-                textView.setTextColor(Color.BLACK)
-                textView.setBackgroundColor(Color.parseColor("#00C853"))
-            }
-            "SELL" -> {
-                textView.text = "SINYAL UTAMA (10M): SELL"
-                textView.setTextColor(Color.WHITE)
-                textView.setBackgroundColor(Color.parseColor("#FF3D00"))
-            }
-            else -> {
-                textView.text = "SINYAL UTAMA (10M): WAIT"
-                textView.setTextColor(Color.WHITE)
-                textView.setBackgroundColor(Color.parseColor("#6C757D"))
-            }
-        }
+    private fun colorForCategory(category: String): Int = when (category) {
+        "KUAT" -> Color.parseColor("#00C853")   // hijau terang
+        "SEDANG" -> Color.parseColor("#FFA000") // amber
+        else -> Color.parseColor("#607D8B")     // abu kebiruan (lemah)
     }
 
-    private fun setBoxColor(textView: TextView, signal: String) {
-        when (signal) {
-            "BUY" -> textView.setBackgroundColor(Color.parseColor("#00C853"))
-            "SELL" -> textView.setBackgroundColor(Color.parseColor("#FF3D00"))
-            else -> textView.setBackgroundColor(Color.parseColor("#6C757D"))
+    private fun updateSignalBox(textView: TextView, signal: String, confidence: Int, category: String) {
+        val bg = when (signal) {
+            "BUY" -> Color.parseColor("#00C853")
+            "SELL" -> Color.parseColor("#FF3D00")
+            else -> Color.parseColor("#6C757D")
         }
+        val fg = if (signal == "BUY") Color.BLACK else Color.WHITE
+        textView.text = "SINYAL UTAMA (10M): $signal $confidence% ($category)"
+        textView.setTextColor(fg)
+        textView.setBackgroundColor(bg)
+    }
+
+    private fun updateTfBox(textView: TextView, label: String, sig: SignalResult) {
+        val bg = colorForCategory(sig.category)
+        val fg = if (sig.signal == "BUY") Color.BLACK else Color.WHITE
+        textView.text = HtmlCompat.fromHtml(
+            "<b>$label</b><br>${sig.signal} ${sig.confidence}%<br><small>${sig.category}</small>",
+            HtmlCompat.FROM_HTML_MODE_LEGACY
+        )
+        textView.setTextColor(fg)
+        textView.setBackgroundColor(bg)
     }
 
     private fun formatTextToHtml(text: String): String {
-        // Escape dulu agar karakter < > & dari AI tidak merusak HTML
         return TextUtils.htmlEncode(text).replace("\n", "<br>")
     }
 
@@ -479,6 +755,8 @@ class MainActivity : AppCompatActivity() {
         val ratio = width.toFloat() / height.toFloat()
         val newWidth = if (ratio > 1) maxSize else (maxSize * ratio).toInt()
         val newHeight = if (ratio > 1) (maxSize / ratio).toInt() else maxSize
-        return Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
+        val scaled = Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
+        if (scaled != bitmap) bitmap.recycle()
+        return scaled
     }
 }
