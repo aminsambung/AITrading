@@ -1,27 +1,28 @@
 package com.aminsambung.tradinganalyst
 
 import android.content.Context
-import androidx.work.*
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
 object NotificationScheduler {
 
-    fun schedule(context: Context, intervalMinutes: Int) {
-        val prefs = context.getSharedPreferences("notif_prefs", Context.MODE_PRIVATE)
-        prefs.edit().putInt("interval", intervalMinutes).apply()
+    private const val WORK_NAME = "SignalCheckWork"
 
-        val work = PeriodicWorkRequestBuilder<SignalNotifWorker>(
+    fun schedule(context: Context, intervalMinutes: Int) {
+        val request = PeriodicWorkRequestBuilder<SignalCheckWorker>(
             intervalMinutes.toLong(), TimeUnit.MINUTES
-        ).setInitialDelay(1, TimeUnit.MINUTES).build()
+        ).build()
 
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-            "signal_notif",
-            ExistingPeriodicWorkPolicy.REPLACE,
-            work
+            WORK_NAME,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            request
         )
     }
 
     fun cancel(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork("signal_notif")
+        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
     }
 }
