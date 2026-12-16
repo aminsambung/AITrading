@@ -134,13 +134,14 @@
             android:textColor="#000000"
             android:textStyle="bold" />
 
-        <!-- Spinner Pilih Interval -->
+         <!-- Spinner Pilih Interval -->
         <Spinner
             android:id="@+id/spinnerInterval"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:layout_marginTop="8dp"
-            android:background="@android:drawable/btn_dropdown" />
+            android:background="#1E2229"
+            android:paddingHorizontal="12dp" />
 
         <!-- Tombol Toggle Notif -->
         <Button
@@ -148,7 +149,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="MATIKAN NOTIF" />
+            android:backgroundTint="#2B313B"
+            android:text="MATIKAN NOTIF"
+            android:textColor="#FFFFFF" />
 
         <ProgressBar
             android:id="@+id/progressBar"
