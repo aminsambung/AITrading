@@ -97,25 +97,33 @@ class SignalCheckWorker(context: Context, params: WorkerParameters) : Worker(con
         }
     }
 
-    private suspend fun runGemini(apiKey: String, pair: String, price: Double, market: String): Pair<String, Int>? = withContext(Dispatchers.IO) {
-        try {
-            val model = GenerativeModel("gemini-3.5-flash-lite", apiKey)
-            val prompt = """
-                Analis teknikal $pair. Harga live: $price.
-                Data candle: $market
-                Berikan sinyal 10 menit ke depan. Format PERSIS:
-                SINYAL: BUY atau SELL
-                PERSENTASE: angka 1-100
-                Hanya 2 baris itu.
-            """.trimIndent()
-            val response = model.generateContent(content { text(prompt) })
-            val text = response.text ?: return null
-            val signal = Regex("(?i)SINYAL\\s*:\\s*(BUY|SELL)").find(text)?.groupValues?.get(1)?.uppercase() ?: return null
-            val conf = Regex("PERSENTASE\\s*:\\s*(\\d{1,3})").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 50
-            return signal to conf.coerceIn(1, 100)
-        } catch (e: Exception) {
-            Log.e("SignalCheck", "Gemini error: ${e.message}")
-            null
+    private suspend fun runGemini(apiKey: String, pair: String, price: Double, market: String): Pair<String, Int>? {
+        return withContext(Dispatchers.IO) {
+            try {
+                val model = GenerativeModel("gemini-3.5-flash-lite", apiKey)
+                val prompt = """
+                    Analis teknikal $pair. Harga live: $price.
+                    Data candle: $market
+                    Berikan sinyal 10 menit ke depan. Format PERSIS:
+                    SINYAL: BUY atau SELL
+                    PERSENTASE: angka 1-100
+                    Hanya 2 baris itu.
+                """.trimIndent()
+                val response = model.generateContent(content { text(prompt) })
+                val text = response.text
+                if (text == null) {
+                    return@withContext null
+                }
+                val signal = Regex("(?i)SINYAL\\s*:\\s*(BUY|SELL)").find(text)?.groupValues?.get(1)?.uppercase()
+                if (signal == null) {
+                    return@withContext null
+                }
+                val conf = Regex("PERSENTASE\\s*:\\s*(\\d{1,3})").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 50
+                signal to conf.coerceIn(1, 100)
+            } catch (e: Exception) {
+                Log.e("SignalCheck", "Gemini error: ${e.message}")
+                null
+            }
         }
     }
 }
