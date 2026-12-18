@@ -38,7 +38,6 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- TOMBOL GANTI API KEY / LOGOUT -->
             <ImageButton
                 android:id="@+id/btnLogout"
                 android:layout_width="40dp"
@@ -49,7 +48,6 @@
                 android:tint="#FF3D00"
                 android:contentDescription="Ganti API Key" />
 
-            <!-- Indikator Status Koneksi -->
             <TextView
                 android:id="@+id/tvConnectionStatus"
                 android:layout_width="wrap_content"
@@ -62,7 +60,6 @@
                 android:padding="8dp"/>
         </LinearLayout>
 
-        <!-- Pilihan Pair -->
         <Spinner
             android:id="@+id/spinnerPair"
             android:layout_width="match_parent"
@@ -70,7 +67,6 @@
             android:background="#1E2229"
             android:paddingHorizontal="12dp" />
 
-        <!-- TAMPILAN HARGA REAL-TIME (SINKRONISASI BROKER) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -79,14 +75,12 @@
             android:orientation="horizontal"
             android:padding="12dp"
             android:gravity="center_vertical">
-            
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Harga Saat Ini: "
                 android:textColor="#8E9BAE"
                 android:textSize="14sp" />
-                
             <TextView
                 android:id="@+id/tvLivePrice"
                 android:layout_width="wrap_content"
@@ -98,7 +92,6 @@
                 android:fontFamily="monospace" />
         </LinearLayout>
 
-        <!-- KOTAK 3 GAMBAR -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -134,7 +127,6 @@
             android:textColor="#000000"
             android:textStyle="bold" />
 
-         <!-- Spinner Pilih Interval -->
         <Spinner
             android:id="@+id/spinnerInterval"
             android:layout_width="match_parent"
@@ -143,7 +135,6 @@
             android:background="#1E2229"
             android:paddingHorizontal="12dp" />
 
-        <!-- Tombol Toggle Notif -->
         <Button
             android:id="@+id/btnToggleNotif"
             android:layout_width="match_parent"
@@ -153,6 +144,43 @@
             android:text="MATIKAN NOTIF"
             android:textColor="#FFFFFF" />
 
+        <!-- TAMBAHAN: Tombol Riwayat -->
+        <Button
+            android:id="@+id/btnHistory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="#1E293B"
+            android:text="📋 Riwayat Notifikasi"
+            android:textColor="#FFFFFF" />
+
+        <!-- TAMBAHAN: Container Riwayat -->
+        <LinearLayout
+            android:id="@+id/layoutHistory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#1E2229"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="RIWAYAT SINYAL"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:paddingBottom="8dp" />
+
+            <LinearLayout
+                android:id="@+id/historyListContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+
         <ProgressBar
             android:id="@+id/progressBar"
             android:layout_width="wrap_content"
@@ -161,7 +189,6 @@
             android:layout_marginTop="16dp"
             android:visibility="gone" />
 
-        <!-- KOTAK SINYAL UTAMA (10 MENIT) -->
         <TextView
             android:id="@+id/tvSignalBox"
             android:layout_width="match_parent"
@@ -175,7 +202,6 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
-        <!-- 3 KOTAK WAKTU (10M, 30M, 60M) -->
         <LinearLayout
             android:id="@+id/layoutTimeframes"
             android:layout_width="match_parent"
@@ -185,7 +211,6 @@
             android:weightSum="3"
             android:visibility="gone">
 
-            <!-- Kotak 10 Menit -->
             <TextView
                 android:id="@+id/tvTf10m"
                 android:layout_width="0dp"
@@ -199,7 +224,6 @@
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
-            <!-- Kotak 30 Menit -->
             <TextView
                 android:id="@+id/tvTf30m"
                 android:layout_width="0dp"
@@ -213,7 +237,6 @@
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
-            <!-- Kotak 60 Menit -->
             <TextView
                 android:id="@+id/tvTf60m"
                 android:layout_width="0dp"
@@ -228,7 +251,6 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Kotak Teks Hasil Analisa Lengkap -->
         <TextView
             android:id="@+id/tvResult"
             android:layout_width="match_parent"
