@@ -54,9 +54,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnLogout: ImageButton
     private lateinit var tvLivePrice: TextView
 
-    // Notifikasi
     private lateinit var spinnerInterval: Spinner
     private lateinit var btnToggleNotif: Button
+
+    private lateinit var btnHistory: Button
+    private lateinit var layoutHistory: LinearLayout
+    private lateinit var historyListContainer: LinearLayout
+    private var historyVisible = false
 
     private lateinit var tvSignalBox: TextView
     private lateinit var layoutTimeframes: LinearLayout
@@ -172,6 +176,10 @@ class MainActivity : AppCompatActivity() {
         spinnerInterval = findViewById(R.id.spinnerInterval)
         btnToggleNotif = findViewById(R.id.btnToggleNotif)
 
+        btnHistory = findViewById(R.id.btnHistory)
+        layoutHistory = findViewById(R.id.layoutHistory)
+        historyListContainer = findViewById(R.id.historyListContainer)
+
         tvSignalBox = findViewById(R.id.tvSignalBox)
         layoutTimeframes = findViewById(R.id.layoutTimeframes)
         tvTf10m = findViewById(R.id.tvTf10m)
@@ -180,7 +188,6 @@ class MainActivity : AppCompatActivity() {
 
         btnPickImage.text = "Tambah Screenshot (Opsional)"
 
-        // Minta izin notifikasi untuk Android 13+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -221,8 +228,6 @@ class MainActivity : AppCompatActivity() {
                 tvLivePrice.text = "Memuat..."
                 tvLivePrice.setTextColor(Color.parseColor("#00E5FF"))
                 fetchLivePrice(currentPair)
-
-                // Simpan pair untuk notifikasi
                 prefs.edit().putString("NOTIF_PAIR", currentPair).apply()
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -263,13 +268,11 @@ class MainActivity : AppCompatActivity() {
         btnToggleNotif.setOnClickListener {
             val enabled = prefs.getBoolean("NOTIF_ENABLED", false)
             if (enabled) {
-                // Matikan
                 prefs.edit().putBoolean("NOTIF_ENABLED", false).apply()
                 NotificationScheduler.cancel(this)
                 Toast.makeText(this, "Notifikasi dimatikan", Toast.LENGTH_SHORT).show()
                 refreshNotifButtonText()
             } else {
-                // Aktifkan
                 val interval = intervals[spinnerInterval.selectedItemPosition]
                 prefs.edit()
                     .putBoolean("NOTIF_ENABLED", true)
@@ -286,12 +289,24 @@ class MainActivity : AppCompatActivity() {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val interval = intervals[position]
                 prefs.edit().putInt("NOTIF_INTERVAL", interval).apply()
-                // Jika notif sedang aktif, reschedule dengan interval baru
                 if (prefs.getBoolean("NOTIF_ENABLED", false)) {
                     NotificationScheduler.schedule(this@MainActivity, interval)
                 }
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        // ============ TOMBOL RIWAYAT ============
+        btnHistory.setOnClickListener {
+            historyVisible = !historyVisible
+            if (historyVisible) {
+                renderHistory()
+                layoutHistory.visibility = View.VISIBLE
+                btnHistory.text = "📋 Sembunyikan Riwayat"
+            } else {
+                layoutHistory.visibility = View.GONE
+                btnHistory.text = "📋 Riwayat Notifikasi"
+            }
         }
     }
 
@@ -302,6 +317,62 @@ class MainActivity : AppCompatActivity() {
         btnToggleNotif.backgroundTintList = android.content.res.ColorStateList.valueOf(
             if (enabled) Color.parseColor("#FF3D00") else Color.parseColor("#00C853")
         )
+    }
+
+    // ---------- Riwayat ----------
+
+    private fun renderHistory() {
+        historyListContainer.removeAllViews()
+        val list = NotificationHistory.getAll(this)
+        if (list.isEmpty()) {
+            val tv = TextView(this).apply {
+                text = "Belum ada riwayat notifikasi."
+                setTextColor(Color.parseColor("#94A3B8"))
+                textSize = 13f
+                setPadding(0, 16, 0, 16)
+            }
+            historyListContainer.addView(tv)
+            return
+        }
+
+        for (entry in list) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 12, 0, 12)
+            }
+
+            val tvDate = TextView(this).apply {
+                text = "${entry.formattedDate()}  •  ${entry.pair}"
+                setTextColor(Color.parseColor("#94A3B8"))
+                textSize = 12f
+            }
+
+            val tvSignal = TextView(this).apply {
+                text = "${entry.signal} ${entry.confidence}%"
+                setTextColor(
+                    when (entry.signal.uppercase()) {
+                        "BUY" -> Color.parseColor("#00C853")
+                        "SELL" -> Color.parseColor("#FF3D00")
+                        else -> Color.WHITE
+                    }
+                )
+                textSize = 16f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+
+            row.addView(tvDate)
+            row.addView(tvSignal)
+
+            val divider = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 1
+                )
+                setBackgroundColor(Color.parseColor("#334155"))
+            }
+
+            historyListContainer.addView(row)
+            historyListContainer.addView(divider)
+        }
     }
 
     override fun onDestroy() {
@@ -661,6 +732,9 @@ class MainActivity : AppCompatActivity() {
                 val sig10 = parseSignal(clean, "10 MENIT")
                 val sig30 = parseSignal(clean, "30 MENIT")
                 val sig60 = parseSignal(clean, "60 MENIT")
+
+                // TAMBAHAN: simpan ke riwayat untuk analisa manual
+                NotificationHistory.add(this@MainActivity, pair, sig10.signal, sig10.confidence)
 
                 val warnings = validateTrade(clean, sig10.signal, priceValue, pip, pair)
 
