@@ -35,10 +35,13 @@ object NotificationHelper {
     fun showSignalNotification(context: Context, pair: String, signal: String, confidence: Int) {
         createChannel(context)
 
+        // Simpan ke riwayat (TAMBAHAN)
+        NotificationHistory.add(context, pair, signal, confidence)
+
         val color = when (signal.uppercase()) {
-            "BUY" -> Color.parseColor("#00C853")   // Hijau
-            "SELL" -> Color.parseColor("#FF3D00")  // Merah
-            else -> Color.parseColor("#6C757D")    // Abu-abu
+            "BUY" -> Color.parseColor("#00C853")
+            "SELL" -> Color.parseColor("#FF3D00")
+            else -> Color.parseColor("#6C757D")
         }
 
         val title = "Sinyal $signal - $pair ($confidence%)"
