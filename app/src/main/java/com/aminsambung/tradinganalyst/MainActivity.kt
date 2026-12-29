@@ -815,64 +815,62 @@ class MainActivity : AppCompatActivity() {
         return raw.toDoubleOrNull()
     }
 
-    private fun validateTrade(
-        text: String,
-        signal: String,
-        price: Double,
-        pip: Double,
-        pair: String
-    ): List<String> {
-        if (signal == "WAIT") return listOf("Sinyal 10M adalah WAIT, tidak ada trade yang divalidasi.")
+private fun validateTrade(
+    text: String,
+    signal: String,
+    price: Double,
+    pip: Double,
+    pair: String
+): List<String> {
+    if (signal == "WAIT") return listOf("Sinyal 10M adalah WAIT, tidak ada trade yang divalidasi.")
 
-        val entry = extractNumber(text, "HARGA ENTRY")
-        val tp = extractNumber(text, "TAKE PROFIT")
-        val sl = extractNumber(text, "STOP LOSS")
+    val entry = extractNumber(text, "HARGA ENTRY")
+    val tp = extractNumber(text, "TAKE PROFIT")
+    val sl = extractNumber(text, "STOP LOSS")
 
-        if (entry == null || tp == null || sl == null) {
-            return listOf("Entry/TP/SL tidak terbaca dari jawaban AI.")
-        }
+    if (entry == null || tp == null || sl == null) {
+        return listOf("Entry/TP/SL tidak terbaca dari jawaban AI.")
+    }
 
-        val problems = mutableListOf<String>()
-        val isGold = pair.startsWith("XAU")
-        val maxTpPips = if (isGold) 60.0 else 30.0
-        val maxSlPips = if (isGold) 40.0 else 20.0
+    val problems = mutableListOf<String>()
+    val isGold = pair.startsWith("XAU")
+    val isExotic = pair.contains("RUB") || pair.contains("SEK") || pair.contains("CNH")
 
-        val isExotic = pair.contains("RUB") || pair.contains("SEK") || pair.contains("CNH")
-        val maxTpPips = when {
+    val maxTpPips = when {
         isGold -> 60.0
         isExotic -> 100.0
         else -> 30.0
-        }
-        val maxSlPips = when {
+    }
+    val maxSlPips = when {
         isGold -> 40.0
         isExotic -> 80.0
         else -> 20.0
-        }
-        
-        val entryGapPips = abs(entry - price) / pip
-        val tpPips = abs(tp - entry) / pip
-        val slPips = abs(sl - entry) / pip
-
-        if (entryGapPips > 3.0) {
-            problems.add("Entry terlalu jauh dari harga live (${"%.1f".format(Locale.US, entryGapPips)} pip).")
-        }
-        if (signal == "BUY" && !(tp > entry && sl < entry)) {
-            problems.add("Arah TP/SL tidak cocok untuk BUY.")
-        }
-        if (signal == "SELL" && !(tp < entry && sl > entry)) {
-            problems.add("Arah TP/SL tidak cocok untuk SELL.")
-        }
-        if (tpPips > maxTpPips) {
-            problems.add("TP terlalu jauh untuk scalping (${"%.1f".format(Locale.US, tpPips)} pip).")
-        }
-        if (slPips > maxSlPips) {
-            problems.add("SL terlalu lebar (${"%.1f".format(Locale.US, slPips)} pip).")
-        }
-        if (slPips > 0 && tpPips / slPips < 1.2) {
-            problems.add("Rasio reward:risk kurang dari 1:1.2.")
-        }
-        return problems
     }
+
+    val entryGapPips = abs(entry - price) / pip
+    val tpPips = abs(tp - entry) / pip
+    val slPips = abs(sl - entry) / pip
+
+    if (entryGapPips > 3.0) {
+        problems.add("Entry terlalu jauh dari harga live (${"%.1f".format(Locale.US, entryGapPips)} pip).")
+    }
+    if (signal == "BUY" && !(tp > entry && sl < entry)) {
+        problems.add("Arah TP/SL tidak cocok untuk BUY.")
+    }
+    if (signal == "SELL" && !(tp < entry && sl > entry)) {
+        problems.add("Arah TP/SL tidak cocok untuk SELL.")
+    }
+    if (tpPips > maxTpPips) {
+        problems.add("TP terlalu jauh untuk scalping (${"%.1f".format(Locale.US, tpPips)} pip).")
+    }
+    if (slPips > maxSlPips) {
+        problems.add("SL terlalu lebar (${"%.1f".format(Locale.US, slPips)} pip).")
+    }
+    if (slPips > 0 && tpPips / slPips < 1.2) {
+        problems.add("Rasio reward:risk kurang dari 1:1.2.")
+    }
+    return problems
+}
 
     // ---------- UI helper ----------
 
