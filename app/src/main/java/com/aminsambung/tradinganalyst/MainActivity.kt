@@ -348,7 +348,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             val tvSignal = TextView(this).apply {
-                text = "${entry.signal} ${entry.confidence}%"
+                text = entry.signal
                 setTextColor(
                     when (entry.signal.uppercase()) {
                         "BUY" -> Color.parseColor("#00C853")
@@ -669,7 +669,7 @@ class MainActivity : AppCompatActivity() {
 
                 val promptText = """
                     ROLE:
-                    Kamu analis teknikal scalping/intraday yang disiplin, tapi tetap berani mengambil peluang terbaik berdasarkan data yang ada. Prioritasmu adalah menemukan setup dengan probabilitas tertinggi.
+                    Kamu analis teknikal scalping/intraday yang disiplin, tapi tetap berani mengambil peluang terbaik berdasarkan data yang ada.
 
                     DATA:
                     - Pair: $pair
@@ -685,28 +685,24 @@ class MainActivity : AppCompatActivity() {
                     2. Tren minor (M5): momentum, RSI, pola 10 candle terakhir.
                     3. Level kunci: gunakan High/Low 20 candle sebagai support/resistance terdekat.
                     4. Ukur volatilitas dari ATR M5 untuk menentukan jarak TP dan SL yang realistis.
-                    5. Tentukan sinyal dengan horizon 10m, 30m, 60m.
+                    5. Tentukan sinyal untuk 3 horizon: 10 menit, 30 menit, 60 menit.
 
                     ATURAN WAJIB:
-                    - HANYA BOLEH BUY atau SELL. TIDAK BOLEH WAIT. Jika data campur aduk, pilih arah yang paling mungkin dan turunkan PROBABILITAS mendekati 50.
+                    - Untuk setiap horizon, WAJIB pilih BUY atau SELL. TIDAK BOLEH WAIT.
+                    - Jika data campur aduk, pilih arah yang paling mungkin.
                     - Hanya gunakan angka yang ada di data. Jangan mengarang level.
-                    - PROBABILITAS = angka 1-100 yang menunjukkan seberapa yakin arah itu benar.
-                      * 1-34 = sinyal LEMAH (tebakan/ragu)
-                      * 35-69 = sinyal SEDANG (cukup yakin)
-                      * 70-100 = sinyal KUAT (setup jelas)
-                      Jujur, jangan menggelembungkan angka.
                     - HARGA ENTRY maksimal 3 pip dari harga real-time.
                     - SL kira-kira 0.8x sampai 1.5x ATR M5, TP kira-kira 1.2x sampai 2.5x ATR M5, reward:risk minimal 1:1.2.
                     - BUY: TP di atas entry dan SL di bawah. SELL: kebalikannya.
                     - Tiga horizon boleh berbeda sinyal sesuai momentum masing-masing.
+                    - TIDAK ADA PERSENTASE. TIDAK ADA KEYAKINAN ANGKA. Hanya BUY atau SELL.
 
                     FORMAT OUTPUT (PERSIS, tanpa markdown, tanpa tanda bintang):
 
-                    PREDIKSI 10 MENIT: (BUY / SELL) - (angka 1-100)%
-                    PREDIKSI 30 MENIT: (BUY / SELL) - (angka 1-100)%
-                    PREDIKSI 60 MENIT: (BUY / SELL) - (angka 1-100)%
+                    PREDIKSI 10 MENIT: BUY
+                    PREDIKSI 30 MENIT: SELL
+                    PREDIKSI 60 MENIT: BUY
 
-                    KEYAKINAN: (angka 1-10)
                     STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
                     HARGA ENTRY: (angka)
                     TAKE PROFIT (TP): (angka)
@@ -733,12 +729,11 @@ class MainActivity : AppCompatActivity() {
                 val sig30 = parseSignal(clean, "30 MENIT")
                 val sig60 = parseSignal(clean, "60 MENIT")
 
-                // TAMBAHAN: simpan ke riwayat untuk analisa manual
                 NotificationHistory.add(this@MainActivity, pair, sig10.signal, sig10.confidence)
 
                 val warnings = validateTrade(clean, sig10.signal, priceValue, pip, pair)
 
-                updateSignalBox(tvSignalBox, sig10.signal, sig10.confidence, sig10.category)
+                updateSignalBox(tvSignalBox, sig10, sig30, sig60)
                 updateTfBox(tvTf10m, "10M", sig10)
                 updateTfBox(tvTf30m, "30M", sig30)
                 updateTfBox(tvTf60m, "60M", sig60)
@@ -755,9 +750,9 @@ class MainActivity : AppCompatActivity() {
                 } else ""
 
                 val percentHtml = "<br><br><b>RINGKASAN SINYAL:</b><br>" +
-                    "• 10M: ${sig10.signal} ${sig10.confidence}% (${sig10.category})<br>" +
-                    "• 30M: ${sig30.signal} ${sig30.confidence}% (${sig30.category})<br>" +
-                    "• 60M: ${sig60.signal} ${sig60.confidence}% (${sig60.category})"
+                    "• 10M: ${sig10.signal}<br>" +
+                    "• 30M: ${sig30.signal}<br>" +
+                    "• 60M: ${sig60.signal}"
 
                 tvResult.text = HtmlCompat.fromHtml(
                     formatTextToHtml(clean) + percentHtml + ruleHtml + warningHtml,
@@ -776,7 +771,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------- Parsing sinyal + persentase ----------
+    // ---------- Parsing sinyal ----------
 
     private fun parseSignal(text: String, timeframe: String): SignalResult {
         val tfPattern = timeframe.replace(" ", "\\s+")
@@ -790,24 +785,11 @@ class MainActivity : AppCompatActivity() {
             else -> "WAIT"
         }
 
-        val percentMatch = Regex("(\\d{1,3})\\s*%").find(line)
-        var confidence = percentMatch?.groupValues?.get(1)?.toIntOrNull()
-            ?: Regex("(?:BUY|SELL)\\s*[-:]?\\s*(\\d{1,3})").find(line)?.groupValues?.get(1)?.toIntOrNull()
-            ?: if (signal == "WAIT") 0 else 50
-
-        confidence = confidence.coerceIn(0, 100)
-        val category = when {
-            signal == "WAIT" -> "-"
-            confidence >= 70 -> "KUAT"
-            confidence >= 35 -> "SEDANG"
-            else -> "LEMAH"
-        }
-
         val entry = extractNumber(text, "HARGA ENTRY")
         val tp = extractNumber(text, "TAKE PROFIT")
         val sl = extractNumber(text, "STOP LOSS")
 
-        return SignalResult(signal, confidence, category, entry, tp, sl, timeframe)
+        return SignalResult(signal, 0, "-", entry, tp, sl, timeframe)
     }
 
     private fun extractNumber(text: String, label: String): Double? {
@@ -885,32 +867,46 @@ class MainActivity : AppCompatActivity() {
         else -> Color.parseColor("#6C757D")
     }
 
-    private fun updateSignalBox(textView: TextView, signal: String, confidence: Int, category: String) {
-        val bg = when (signal) {
+    private fun updateSignalBox(
+        textView: TextView,
+        sig10: SignalResult,
+        sig30: SignalResult,
+        sig60: SignalResult
+    ) {
+        val buyCount = listOf(sig10, sig30, sig60).count { it.signal == "BUY" }
+        val sellCount = listOf(sig10, sig30, sig60).count { it.signal == "SELL" }
+
+        val mainSignal = when {
+            buyCount > sellCount -> "BUY"
+            sellCount > buyCount -> "SELL"
+            else -> "WAIT"
+        }
+
+        val bg = when (mainSignal) {
             "BUY" -> Color.parseColor("#00C853")
             "SELL" -> Color.parseColor("#FF3D00")
             else -> Color.parseColor("#6C757D")
         }
-        val fg = when (signal) {
+        val fg = when (mainSignal) {
             "BUY" -> Color.BLACK
             "SELL" -> Color.WHITE
             else -> Color.WHITE
         }
-        textView.text = if (signal == "WAIT") {
-            "SINYAL UTAMA (10M): WAIT"
-        } else {
-            "SINYAL UTAMA (10M): $signal $confidence% ($category)"
-        }
+
+        textView.text = "SINYAL UTAMA: $mainSignal"
         textView.setTextColor(fg)
         textView.setBackgroundColor(bg)
     }
 
     private fun updateTfBox(textView: TextView, label: String, sig: SignalResult) {
-        val bg = colorForCategory(sig.category)
+        val bg = when (sig.signal) {
+            "BUY" -> Color.parseColor("#00C853")
+            "SELL" -> Color.parseColor("#FF3D00")
+            else -> Color.parseColor("#6C757D")
+        }
         val fg = if (sig.signal == "BUY") Color.BLACK else Color.WHITE
-        val confidenceText = if (sig.signal == "WAIT") "" else " ${sig.confidence}%"
         textView.text = HtmlCompat.fromHtml(
-            "<b>$label</b><br>${sig.signal}$confidenceText<br>${sig.category}",
+            "<b>$label</b><br>${sig.signal}",
             HtmlCompat.FROM_HTML_MODE_LEGACY
         )
         textView.setTextColor(fg)
