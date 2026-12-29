@@ -837,6 +837,18 @@ class MainActivity : AppCompatActivity() {
         val maxTpPips = if (isGold) 60.0 else 30.0
         val maxSlPips = if (isGold) 40.0 else 20.0
 
+        val isExotic = pair.contains("RUB") || pair.contains("SEK") || pair.contains("CNH")
+        val maxTpPips = when {
+        isGold -> 60.0
+        isExotic -> 100.0
+        else -> 30.0
+        }
+        val maxSlPips = when {
+        isGold -> 40.0
+        isExotic -> 80.0
+        else -> 20.0
+        }
+        
         val entryGapPips = abs(entry - price) / pip
         val tpPips = abs(tp - entry) / pip
         val slPips = abs(sl - entry) / pip
