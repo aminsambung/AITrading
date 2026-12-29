@@ -215,7 +215,11 @@ class MainActivity : AppCompatActivity() {
             finish()
         }
 
-        val pairs = arrayOf("EUR/USD", "GBP/USD", "XAU/USD", "USD/JPY")
+        val pairs = arrayOf(
+    "EUR/USD", "GBP/USD", "USD/CHF", "USD/JPY",
+    "USD/CNH", "USD/RUB", "AUD/USD", "NZD/USD",
+    "USD/CAD", "USD/SEK", "XAU/USD"
+)
         spinnerPair.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, pairs)
         currentPair = pairs[0]
 
