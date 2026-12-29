@@ -387,15 +387,15 @@ class MainActivity : AppCompatActivity() {
     // ---------- Helper per pair ----------
 
     private fun decimalsFor(pair: String) = when {
-        pair.contains("JPY") -> 3
-        pair.startsWith("XAU") -> 2
-        else -> 5
+       pair.contains("JPY") || pair.contains("CNH") || pair.contains("RUB") || pair.contains("SEK") -> 3
+       pair.startsWith("XAU") -> 2
+    else -> 5
     }
 
     private fun pipSizeFor(pair: String) = when {
-        pair.contains("JPY") -> 0.01
+        pair.contains("JPY") || pair.contains("CNH") || pair.contains("RUB") || pair.contains("SEK") -> 0.01
         pair.startsWith("XAU") -> 0.1
-        else -> 0.0001
+    else -> 0.0001
     }
 
     // ---------- Harga live ----------
