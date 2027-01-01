@@ -63,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     private var historyVisible = false
 
     private lateinit var tvSignalBox: TextView
+    private lateinit var tvMarketTrend: TextView
     private lateinit var layoutTimeframes: LinearLayout
     private lateinit var tvTf10m: TextView
     private lateinit var tvTf30m: TextView
@@ -181,6 +182,7 @@ class MainActivity : AppCompatActivity() {
         historyListContainer = findViewById(R.id.historyListContainer)
 
         tvSignalBox = findViewById(R.id.tvSignalBox)
+        tvMarketTrend = findViewById(R.id.tvMarketTrend)
         layoutTimeframes = findViewById(R.id.layoutTimeframes)
         tvTf10m = findViewById(R.id.tvTf10m)
         tvTf30m = findViewById(R.id.tvTf30m)
@@ -216,10 +218,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         val pairs = arrayOf(
-    "EUR/USD", "GBP/USD", "USD/CHF", "USD/JPY",
-    "USD/CNH", "USD/RUB", "AUD/USD", "NZD/USD",
-    "USD/CAD", "USD/SEK", "XAU/USD"
-)
+            "EUR/USD", "GBP/USD", "USD/CHF", "USD/JPY",
+            "USD/CNH", "AUD/USD", "NZD/USD", "USD/CAD",
+            "USD/SEK", "XAU/USD"
+        )
         spinnerPair.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, pairs)
         currentPair = pairs[0]
 
@@ -387,15 +389,15 @@ class MainActivity : AppCompatActivity() {
     // ---------- Helper per pair ----------
 
     private fun decimalsFor(pair: String) = when {
-       pair.contains("JPY") || pair.contains("CNH") || pair.contains("RUB") || pair.contains("SEK") -> 3
-       pair.startsWith("XAU") -> 2
-    else -> 5
+        pair.contains("JPY") || pair.contains("CNH") || pair.contains("RUB") || pair.contains("SEK") -> 3
+        pair.startsWith("XAU") -> 2
+        else -> 5
     }
 
     private fun pipSizeFor(pair: String) = when {
         pair.contains("JPY") || pair.contains("CNH") || pair.contains("RUB") || pair.contains("SEK") -> 0.01
         pair.startsWith("XAU") -> 0.1
-    else -> 0.0001
+        else -> 0.0001
     }
 
     // ---------- Harga live ----------
@@ -629,6 +631,7 @@ class MainActivity : AppCompatActivity() {
         progressBar.visibility = View.VISIBLE
         btnAnalyze.isEnabled = false
         tvSignalBox.visibility = View.GONE
+        tvMarketTrend.visibility = View.GONE
         layoutTimeframes.visibility = View.GONE
         tvResult.text = "Mengambil data candle $pair..."
 
@@ -673,33 +676,47 @@ class MainActivity : AppCompatActivity() {
 
                 val promptText = """
                     ROLE:
-                    Kamu analis teknikal scalping/intraday yang disiplin, tapi tetap berani mengambil peluang terbaik berdasarkan data yang ada.
+                    Kamu analis teknikal scalping/intraday profesional. Kamu disiplin, berani mengambil peluang terbaik berdasarkan data, dan memahami konsep Smart Money + analisa klasik.
 
                     DATA:
                     - Pair: $pair
-                    - Harga real-time: $priceText (gunakan angka ini sebagai acuan)
+                    - Harga real-time: $priceText
                     - 1 pip = $pip
                     $extraImages
 
                     DATA CANDLE & INDIKATOR (Twelve Data, jam UTC):
                     ${market.text}
 
+                    KONSEP YANG HARUS DIEVALUASI (jika data memungkinkan):
+                    1. Market Structure: BOS (Break of Structure) & CHoCH (Change of Character)
+                    2. Order Block & Supply/Demand
+                    3. Fair Value Gap (FVG) / Imbalance
+                    4. Liquidity Sweep / Stop Hunt
+                    5. Support & Resistance
+                    6. Fibonacci Retracement (0.382, 0.5, 0.618)
+                    7. Moving Average (EMA20, EMA50) & tren
+                    8. Momentum: RSI14 & Stochastic
+                    9. Volatilitas: ATR14 & Bollinger Bands
+                    10. Price Action & Candlestick Pattern (pin bar, engulfing, rejection)
+                    11. Chart Pattern (jika terlihat)
+                    12. Multi-Timeframe: M5, M15, H1
+
                     LANGKAH ANALISA:
-                    1. Tren mayor (H1 dan M15): arah EMA20 vs EMA50, posisi harga terhadap EMA, struktur high/low.
-                    2. Tren minor (M5): momentum, RSI, pola 10 candle terakhir.
-                    3. Level kunci: gunakan High/Low 20 candle sebagai support/resistance terdekat.
-                    4. Ukur volatilitas dari ATR M5 untuk menentukan jarak TP dan SL yang realistis.
-                    5. Tentukan sinyal untuk 3 horizon: 10 menit, 30 menit, 60 menit.
+                    1. Identifikasi struktur tren M15 dan H1 (Uptrend/Downtrend/Sideways).
+                    2. Cek BOS/CHoCH terakhir.
+                    3. Cek apakah ada Order Block / FVG / Liquidity Sweep terdekat.
+                    4. Hitung level Fibonacci dari swing terakhir.
+                    5. Cek EMA20 vs EMA50, RSI14, ATR14.
+                    6. Tentukan sinyal untuk 10 menit, 30 menit, 60 menit.
 
                     ATURAN WAJIB:
                     - Untuk setiap horizon, WAJIB pilih BUY atau SELL. TIDAK BOLEH WAIT.
-                    - Jika data campur aduk, pilih arah yang paling mungkin.
                     - Hanya gunakan angka yang ada di data. Jangan mengarang level.
                     - HARGA ENTRY maksimal 3 pip dari harga real-time.
                     - SL kira-kira 0.8x sampai 1.5x ATR M5, TP kira-kira 1.2x sampai 2.5x ATR M5, reward:risk minimal 1:1.2.
                     - BUY: TP di atas entry dan SL di bawah. SELL: kebalikannya.
                     - Tiga horizon boleh berbeda sinyal sesuai momentum masing-masing.
-                    - TIDAK ADA PERSENTASE. TIDAK ADA KEYAKINAN ANGKA. Hanya BUY atau SELL.
+                    - TIDAK ADA PERSENTASE. TIDAK ADA KEYAKINAN ANGKA.
 
                     FORMAT OUTPUT (PERSIS, tanpa markdown, tanpa tanda bintang):
 
@@ -708,11 +725,23 @@ class MainActivity : AppCompatActivity() {
                     PREDIKSI 60 MENIT: BUY
 
                     STRUKTUR TREN: (Uptrend / Downtrend / Sideways)
+                    MARKET STRUCTURE: (BOS / CHoCH / None)
+                    ORDER BLOCK: (ada di harga X / tidak ada)
+                    FVG / IMBALANCE: (ada di harga X / tidak ada)
+                    SUPPLY / DEMAND: (zona supply X / zona demand Y)
+                    LIQUIDITY SWEEP: (ya / tidak)
+                    SUPPORT TERDEKAT: (angka)
+                    RESISTANCE TERDEKAT: (angka)
+                    FIBONACCI: (level 0.382 / 0.5 / 0.618)
+                    EMA: (bullish / bearish)
+                    RSI: (angka)
+                    STOCHASTIC: (overbought / oversold / netral)
+                    ATR: (angka pip)
+                    BOLLINGER: (melebar / menyempit)
+                    CANDLESTICK: (pin bar / engulfing / rejection / none)
                     HARGA ENTRY: (angka)
                     TAKE PROFIT (TP): (angka)
                     STOP LOSS (SL): (angka)
-                    SUPPORT TERDEKAT: (angka)
-                    RESISTANCE TERDEKAT: (angka)
                     ALASAN TEKNIKAL: (maksimal 3 poin padat)
                 """.trimIndent()
 
@@ -738,6 +767,8 @@ class MainActivity : AppCompatActivity() {
                 val warnings = validateTrade(clean, sig10.signal, priceValue, pip, pair)
 
                 updateSignalBox(tvSignalBox, sig10, sig30, sig60)
+                val trend = parseTrend(clean)
+                updateMarketTrendBox(tvMarketTrend, trend)
                 updateTfBox(tvTf10m, "10M", sig10)
                 updateTfBox(tvTf30m, "30M", sig30)
                 updateTfBox(tvTf60m, "60M", sig60)
@@ -764,6 +795,7 @@ class MainActivity : AppCompatActivity() {
                 )
 
                 tvSignalBox.visibility = View.VISIBLE
+                tvMarketTrend.visibility = View.VISIBLE
                 layoutTimeframes.visibility = View.VISIBLE
 
             } catch (e: Exception) {
@@ -796,6 +828,16 @@ class MainActivity : AppCompatActivity() {
         return SignalResult(signal, 0, "-", entry, tp, sl, timeframe)
     }
 
+    private fun parseTrend(text: String): String {
+        val match = Regex("(?i)STRUKTUR TREN:\\s*(\\w+)").find(text)
+        val raw = match?.groupValues?.get(1)?.trim() ?: "Sideways"
+        return when {
+            raw.contains("Up", ignoreCase = true) -> "Uptrend"
+            raw.contains("Down", ignoreCase = true) -> "Downtrend"
+            else -> "Sideways"
+        }
+    }
+
     private fun extractNumber(text: String, label: String): Double? {
         val match = Regex("(?i)$label[^0-9\\n]*([0-9][0-9.,]*)").find(text) ?: return null
         var raw = match.groupValues[1].trim()
@@ -815,71 +857,64 @@ class MainActivity : AppCompatActivity() {
         return raw.toDoubleOrNull()
     }
 
-private fun validateTrade(
-    text: String,
-    signal: String,
-    price: Double,
-    pip: Double,
-    pair: String
-): List<String> {
-    if (signal == "WAIT") return listOf("Sinyal 10M adalah WAIT, tidak ada trade yang divalidasi.")
+    private fun validateTrade(
+        text: String,
+        signal: String,
+        price: Double,
+        pip: Double,
+        pair: String
+    ): List<String> {
+        if (signal == "WAIT") return listOf("Sinyal 10M adalah WAIT, tidak ada trade yang divalidasi.")
 
-    val entry = extractNumber(text, "HARGA ENTRY")
-    val tp = extractNumber(text, "TAKE PROFIT")
-    val sl = extractNumber(text, "STOP LOSS")
+        val entry = extractNumber(text, "HARGA ENTRY")
+        val tp = extractNumber(text, "TAKE PROFIT")
+        val sl = extractNumber(text, "STOP LOSS")
 
-    if (entry == null || tp == null || sl == null) {
-        return listOf("Entry/TP/SL tidak terbaca dari jawaban AI.")
-    }
+        if (entry == null || tp == null || sl == null) {
+            return listOf("Entry/TP/SL tidak terbaca dari jawaban AI.")
+        }
 
-    val problems = mutableListOf<String>()
-    val isGold = pair.startsWith("XAU")
-    val isExotic = pair.contains("RUB") || pair.contains("SEK") || pair.contains("CNH")
+        val problems = mutableListOf<String>()
+        val isGold = pair.startsWith("XAU")
+        val isExotic = pair.contains("RUB") || pair.contains("SEK") || pair.contains("CNH")
 
-    val maxTpPips = when {
-        isGold -> 60.0
-        isExotic -> 100.0
-        else -> 30.0
-    }
-    val maxSlPips = when {
-        isGold -> 40.0
-        isExotic -> 80.0
-        else -> 20.0
-    }
+        val maxTpPips = when {
+            isGold -> 60.0
+            isExotic -> 100.0
+            else -> 30.0
+        }
+        val maxSlPips = when {
+            isGold -> 40.0
+            isExotic -> 80.0
+            else -> 20.0
+        }
 
-    val entryGapPips = abs(entry - price) / pip
-    val tpPips = abs(tp - entry) / pip
-    val slPips = abs(sl - entry) / pip
+        val entryGapPips = abs(entry - price) / pip
+        val tpPips = abs(tp - entry) / pip
+        val slPips = abs(sl - entry) / pip
 
-    if (entryGapPips > 3.0) {
-        problems.add("Entry terlalu jauh dari harga live (${"%.1f".format(Locale.US, entryGapPips)} pip).")
+        if (entryGapPips > 3.0) {
+            problems.add("Entry terlalu jauh dari harga live (${"%.1f".format(Locale.US, entryGapPips)} pip).")
+        }
+        if (signal == "BUY" && !(tp > entry && sl < entry)) {
+            problems.add("Arah TP/SL tidak cocok untuk BUY.")
+        }
+        if (signal == "SELL" && !(tp < entry && sl > entry)) {
+            problems.add("Arah TP/SL tidak cocok untuk SELL.")
+        }
+        if (tpPips > maxTpPips) {
+            problems.add("TP terlalu jauh untuk scalping (${"%.1f".format(Locale.US, tpPips)} pip).")
+        }
+        if (slPips > maxSlPips) {
+            problems.add("SL terlalu lebar (${"%.1f".format(Locale.US, slPips)} pip).")
+        }
+        if (slPips > 0 && tpPips / slPips < 1.2) {
+            problems.add("Rasio reward:risk kurang dari 1:1.2.")
+        }
+        return problems
     }
-    if (signal == "BUY" && !(tp > entry && sl < entry)) {
-        problems.add("Arah TP/SL tidak cocok untuk BUY.")
-    }
-    if (signal == "SELL" && !(tp < entry && sl > entry)) {
-        problems.add("Arah TP/SL tidak cocok untuk SELL.")
-    }
-    if (tpPips > maxTpPips) {
-        problems.add("TP terlalu jauh untuk scalping (${"%.1f".format(Locale.US, tpPips)} pip).")
-    }
-    if (slPips > maxSlPips) {
-        problems.add("SL terlalu lebar (${"%.1f".format(Locale.US, slPips)} pip).")
-    }
-    if (slPips > 0 && tpPips / slPips < 1.2) {
-        problems.add("Rasio reward:risk kurang dari 1:1.2.")
-    }
-    return problems
-}
 
     // ---------- UI helper ----------
-
-    private fun colorForCategory(category: String): Int = when (category) {
-        "KUAT" -> Color.parseColor("#00C853")
-        "SEDANG" -> Color.parseColor("#FFB300")
-        "LEMAH" -> Color.parseColor("#607D8B")
-        else -> Color.parseColor("#6C757D")
-    }
 
     private fun updateSignalBox(
         textView: TextView,
@@ -908,6 +943,18 @@ private fun validateTrade(
         }
 
         textView.text = "SINYAL UTAMA: $mainSignal"
+        textView.setTextColor(fg)
+        textView.setBackgroundColor(bg)
+    }
+
+    private fun updateMarketTrendBox(textView: TextView, trend: String) {
+        val bg = when (trend) {
+            "Uptrend" -> Color.parseColor("#00C853")
+            "Downtrend" -> Color.parseColor("#FF3D00")
+            else -> Color.parseColor("#FFB300")
+        }
+        val fg = if (trend == "Uptrend") Color.BLACK else Color.WHITE
+        textView.text = "ARAH PASAR: $trend"
         textView.setTextColor(fg)
         textView.setBackgroundColor(bg)
     }
