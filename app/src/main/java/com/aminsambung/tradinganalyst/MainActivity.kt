@@ -4,11 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.ImageDecoder
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -17,7 +13,6 @@ import android.text.TextUtils
 import android.util.Log
 import android.view.View
 import android.widget.*
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -43,10 +38,6 @@ import kotlin.math.abs
 class MainActivity : AppCompatActivity() {
 
     private lateinit var spinnerPair: Spinner
-    private lateinit var ivChart1: ImageView
-    private lateinit var ivChart2: ImageView
-    private lateinit var ivChart3: ImageView
-    private lateinit var btnPickImage: Button
     private lateinit var btnAnalyze: Button
     private lateinit var progressBar: ProgressBar
     private lateinit var tvResult: TextView
@@ -68,11 +59,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvTf10m: TextView
     private lateinit var tvTf30m: TextView
     private lateinit var tvTf60m: TextView
-
-    private var bitmap1: Bitmap? = null
-    private var bitmap2: Bitmap? = null
-    private var bitmap3: Bitmap? = null
-    private var imagesPickedCount = 0
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -123,51 +109,11 @@ class MainActivity : AppCompatActivity() {
         val timeframe: String
     )
 
-    private val pickImagesLauncher = registerForActivityResult(
-        ActivityResultContracts.GetMultipleContents()
-    ) { uris: List<Uri> ->
-        if (uris.isNotEmpty()) {
-            bitmap1 = null; bitmap2 = null; bitmap3 = null
-            ivChart1.setImageResource(android.R.drawable.ic_menu_gallery)
-            ivChart2.setImageResource(android.R.drawable.ic_menu_gallery)
-            ivChart3.setImageResource(android.R.drawable.ic_menu_gallery)
-
-            val limit = minOf(uris.size, 3)
-            imagesPickedCount = limit
-
-            for (i in 0 until limit) {
-                try {
-                    val uri = uris[i]
-                    val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, _, _ ->
-                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                        }
-                    } else {
-                        contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it) }
-                    }
-                    val resized = resizeBitmap(bitmap, 1024)
-                    when (i) {
-                        0 -> { bitmap1 = resized; ivChart1.setImageBitmap(resized) }
-                        1 -> { bitmap2 = resized; ivChart2.setImageBitmap(resized) }
-                        2 -> { bitmap3 = resized; ivChart3.setImageBitmap(resized) }
-                    }
-                } catch (e: Exception) {
-                    Toast.makeText(this, "Gagal memuat gambar ke-${i + 1}", Toast.LENGTH_SHORT).show()
-                }
-            }
-            Toast.makeText(this, "$limit gambar tambahan dimuat.", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         spinnerPair = findViewById(R.id.spinnerPair)
-        ivChart1 = findViewById(R.id.ivChart1)
-        ivChart2 = findViewById(R.id.ivChart2)
-        ivChart3 = findViewById(R.id.ivChart3)
-        btnPickImage = findViewById(R.id.btnPickImage)
         btnAnalyze = findViewById(R.id.btnAnalyze)
         progressBar = findViewById(R.id.progressBar)
         tvResult = findViewById(R.id.tvResult)
@@ -187,8 +133,6 @@ class MainActivity : AppCompatActivity() {
         tvTf10m = findViewById(R.id.tvTf10m)
         tvTf30m = findViewById(R.id.tvTf30m)
         tvTf60m = findViewById(R.id.tvTf60m)
-
-        btnPickImage.text = "Tambah Screenshot (Opsional)"
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -238,8 +182,6 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
-
-        btnPickImage.setOnClickListener { pickImagesLauncher.launch("image/*") }
 
         btnAnalyze.setOnClickListener {
             if (apiKey.isNullOrEmpty()) {
@@ -669,11 +611,6 @@ class MainActivity : AppCompatActivity() {
                     apiKey = apiKey
                 )
 
-                val extraImages = if (imagesPickedCount > 0)
-                    "- Screenshot chart tambahan: $imagesPickedCount (opsional; utamakan data angka di bawah jika bertentangan)"
-                else
-                    "- Tidak ada screenshot; gunakan data angka di bawah sepenuhnya"
-
                 val promptText = """
                     ROLE:
                     Kamu analis teknikal scalping/intraday profesional. Kamu disiplin, berani mengambil peluang terbaik berdasarkan data, dan memahami konsep Smart Money + analisa klasik.
@@ -682,7 +619,6 @@ class MainActivity : AppCompatActivity() {
                     - Pair: $pair
                     - Harga real-time: $priceText
                     - 1 pip = $pip
-                    $extraImages
 
                     DATA CANDLE & INDIKATOR (Twelve Data, jam UTC):
                     ${market.text}
@@ -748,9 +684,6 @@ class MainActivity : AppCompatActivity() {
                 val response = withContext(Dispatchers.IO) {
                     val inputContent = content {
                         text(promptText)
-                        bitmap1?.let { image(it) }
-                        bitmap2?.let { image(it) }
-                        bitmap3?.let { image(it) }
                     }
                     generativeModel.generateContent(inputContent)
                 }
@@ -762,7 +695,12 @@ class MainActivity : AppCompatActivity() {
                 val sig30 = parseSignal(clean, "30 MENIT")
                 val sig60 = parseSignal(clean, "60 MENIT")
 
-                NotificationHistory.add(this@MainActivity, pair, sig10.signal, sig10.confidence)
+                val mainSignal = when {
+                    sig10.signal == "BUY" && sig30.signal == "BUY" && sig60.signal == "BUY" -> "BUY"
+                    sig10.signal == "SELL" && sig30.signal == "SELL" && sig60.signal == "SELL" -> "SELL"
+                    else -> "WAIT"
+                }
+                NotificationHistory.add(this@MainActivity, pair, mainSignal, sig10.confidence)
 
                 val warnings = validateTrade(clean, sig10.signal, priceValue, pip, pair)
 
@@ -917,50 +855,65 @@ class MainActivity : AppCompatActivity() {
     // ---------- UI helper ----------
 
     private fun updateSignalBox(
-    textView: TextView,
-    sig10: SignalResult,
-    sig30: SignalResult,
-    sig60: SignalResult
-) {
-    val signals = listOf(sig10.signal, sig30.signal, sig60.signal)
-    val allBuy = signals.all { it == "BUY" }
-    val allSell = signals.all { it == "SELL" }
+        textView: TextView,
+        sig10: SignalResult,
+        sig30: SignalResult,
+        sig60: SignalResult
+    ) {
+        val signals = listOf(sig10.signal, sig30.signal, sig60.signal)
+        val allBuy = signals.all { it == "BUY" }
+        val allSell = signals.all { it == "SELL" }
 
-    val mainSignal = when {
-        allBuy -> "BUY"
-        allSell -> "SELL"
-        else -> "WAIT"
+        val mainSignal = when {
+            allBuy -> "BUY"
+            allSell -> "SELL"
+            else -> "WAIT"
+        }
+
+        val bg = when (mainSignal) {
+            "BUY" -> Color.parseColor("#00C853")
+            "SELL" -> Color.parseColor("#FF3D00")
+            else -> Color.parseColor("#6C757D")
+        }
+        val fg = when (mainSignal) {
+            "BUY" -> Color.BLACK
+            "SELL" -> Color.WHITE
+            else -> Color.WHITE
+        }
+
+        textView.text = "SINYAL UTAMA: $mainSignal"
+        textView.setTextColor(fg)
+        textView.setBackgroundColor(bg)
     }
 
-    val bg = when (mainSignal) {
-        "BUY" -> Color.parseColor("#00C853")
-        "SELL" -> Color.parseColor("#FF3D00")
-        else -> Color.parseColor("#6C757D")
-    }
-    val fg = when (mainSignal) {
-        "BUY" -> Color.BLACK
-        "SELL" -> Color.WHITE
-        else -> Color.WHITE
+    private fun updateMarketTrendBox(textView: TextView, trend: String) {
+        val bg = when (trend) {
+            "Uptrend" -> Color.parseColor("#00C853")
+            "Downtrend" -> Color.parseColor("#FF3D00")
+            else -> Color.parseColor("#FFB300")
+        }
+        val fg = if (trend == "Uptrend") Color.BLACK else Color.WHITE
+        textView.text = "ARAH PASAR: $trend"
+        textView.setTextColor(fg)
+        textView.setBackgroundColor(bg)
     }
 
-    textView.text = "SINYAL UTAMA: $mainSignal"
-    textView.setTextColor(fg)
-    textView.setBackgroundColor(bg)
-}
+    private fun updateTfBox(textView: TextView, label: String, sig: SignalResult) {
+        val bg = when (sig.signal) {
+            "BUY" -> Color.parseColor("#00C853")
+            "SELL" -> Color.parseColor("#FF3D00")
+            else -> Color.parseColor("#6C757D")
+        }
+        val fg = if (sig.signal == "BUY") Color.BLACK else Color.WHITE
+        textView.text = HtmlCompat.fromHtml(
+            "<b>$label</b><br>${sig.signal}",
+            HtmlCompat.FROM_HTML_MODE_LEGACY
+        )
+        textView.setTextColor(fg)
+        textView.setBackgroundColor(bg)
+    }
 
     private fun formatTextToHtml(text: String): String {
         return TextUtils.htmlEncode(text).replace("\n", "<br>")
-    }
-
-    private fun resizeBitmap(bitmap: Bitmap, maxSize: Int): Bitmap {
-        val width = bitmap.width
-        val height = bitmap.height
-        if (width <= maxSize && height <= maxSize) return bitmap
-        val ratio = width.toFloat() / height.toFloat()
-        val newWidth = if (ratio > 1) maxSize else (maxSize * ratio).toInt()
-        val newHeight = if (ratio > 1) (maxSize / ratio).toInt() else maxSize
-        val scaled = Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
-        if (scaled != bitmap) bitmap.recycle()
-        return scaled
     }
 }
