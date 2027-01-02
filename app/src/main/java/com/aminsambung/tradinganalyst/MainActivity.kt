@@ -917,62 +917,36 @@ class MainActivity : AppCompatActivity() {
     // ---------- UI helper ----------
 
     private fun updateSignalBox(
-        textView: TextView,
-        sig10: SignalResult,
-        sig30: SignalResult,
-        sig60: SignalResult
-    ) {
-        val buyCount = listOf(sig10, sig30, sig60).count { it.signal == "BUY" }
-        val sellCount = listOf(sig10, sig30, sig60).count { it.signal == "SELL" }
+    textView: TextView,
+    sig10: SignalResult,
+    sig30: SignalResult,
+    sig60: SignalResult
+) {
+    val signals = listOf(sig10.signal, sig30.signal, sig60.signal)
+    val allBuy = signals.all { it == "BUY" }
+    val allSell = signals.all { it == "SELL" }
 
-        val mainSignal = when {
-            buyCount > sellCount -> "BUY"
-            sellCount > buyCount -> "SELL"
-            else -> "WAIT"
-        }
-
-        val bg = when (mainSignal) {
-            "BUY" -> Color.parseColor("#00C853")
-            "SELL" -> Color.parseColor("#FF3D00")
-            else -> Color.parseColor("#6C757D")
-        }
-        val fg = when (mainSignal) {
-            "BUY" -> Color.BLACK
-            "SELL" -> Color.WHITE
-            else -> Color.WHITE
-        }
-
-        textView.text = "SINYAL UTAMA: $mainSignal"
-        textView.setTextColor(fg)
-        textView.setBackgroundColor(bg)
+    val mainSignal = when {
+        allBuy -> "BUY"
+        allSell -> "SELL"
+        else -> "WAIT"
     }
 
-    private fun updateMarketTrendBox(textView: TextView, trend: String) {
-        val bg = when (trend) {
-            "Uptrend" -> Color.parseColor("#00C853")
-            "Downtrend" -> Color.parseColor("#FF3D00")
-            else -> Color.parseColor("#FFB300")
-        }
-        val fg = if (trend == "Uptrend") Color.BLACK else Color.WHITE
-        textView.text = "ARAH PASAR: $trend"
-        textView.setTextColor(fg)
-        textView.setBackgroundColor(bg)
+    val bg = when (mainSignal) {
+        "BUY" -> Color.parseColor("#00C853")
+        "SELL" -> Color.parseColor("#FF3D00")
+        else -> Color.parseColor("#6C757D")
+    }
+    val fg = when (mainSignal) {
+        "BUY" -> Color.BLACK
+        "SELL" -> Color.WHITE
+        else -> Color.WHITE
     }
 
-    private fun updateTfBox(textView: TextView, label: String, sig: SignalResult) {
-        val bg = when (sig.signal) {
-            "BUY" -> Color.parseColor("#00C853")
-            "SELL" -> Color.parseColor("#FF3D00")
-            else -> Color.parseColor("#6C757D")
-        }
-        val fg = if (sig.signal == "BUY") Color.BLACK else Color.WHITE
-        textView.text = HtmlCompat.fromHtml(
-            "<b>$label</b><br>${sig.signal}",
-            HtmlCompat.FROM_HTML_MODE_LEGACY
-        )
-        textView.setTextColor(fg)
-        textView.setBackgroundColor(bg)
-    }
+    textView.text = "SINYAL UTAMA: $mainSignal"
+    textView.setTextColor(fg)
+    textView.setBackgroundColor(bg)
+}
 
     private fun formatTextToHtml(text: String): String {
         return TextUtils.htmlEncode(text).replace("\n", "<br>")
