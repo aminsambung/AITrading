@@ -17,7 +17,7 @@
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:layout_marginBottom="16dp">
-            
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -93,32 +93,6 @@
                 android:textStyle="bold"
                 android:fontFamily="monospace" />
         </LinearLayout>
-
-        <!-- 3 Screenshot Preview -->
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="#1E2229">
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:padding="8dp">
-                <ImageView android:id="@+id/ivChart1" android:layout_width="200dp" android:layout_height="150dp" android:layout_marginEnd="8dp" android:background="#2B313B" android:scaleType="centerInside" android:src="@android:drawable/ic_menu_gallery" />
-                <ImageView android:id="@+id/ivChart2" android:layout_width="200dp" android:layout_height="150dp" android:layout_marginEnd="8dp" android:background="#2B313B" android:scaleType="centerInside" android:src="@android:drawable/ic_menu_gallery" />
-                <ImageView android:id="@+id/ivChart3" android:layout_width="200dp" android:layout_height="150dp" android:background="#2B313B" android:scaleType="centerInside" android:src="@android:drawable/ic_menu_gallery" />
-            </LinearLayout>
-        </HorizontalScrollView>
-
-        <Button
-            android:id="@+id/btnPickImage"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:backgroundTint="#2B313B"
-            android:text="Pilih 3 Screenshot Chart"
-            android:textColor="#FFFFFF" />
 
         <Button
             android:id="@+id/btnAnalyze"
@@ -269,7 +243,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Hasil Analisa Lengkap -->
+        <!-- Hasil Analisa Lengkap (DISEMBUNYIKAN) -->
         <TextView
             android:id="@+id/tvResult"
             android:layout_width="match_parent"
@@ -280,7 +254,8 @@
             android:padding="16dp"
             android:text="Hasil sinyal akan muncul di sini..."
             android:textColor="#E0E6ED"
-            android:textSize="15sp" />
+            android:textSize="15sp"
+            android:visibility="gone" />
 
     </LinearLayout>
 </ScrollView>
